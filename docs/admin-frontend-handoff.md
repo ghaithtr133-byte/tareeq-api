@@ -1,6 +1,6 @@
 # Admin Frontend handoff — Merna
 
-This handoff describes the Backend contracts implemented locally as of the generated 146-operation OpenAPI document. It does **not** claim that the latest local changes have been deployed. Use the generated OpenAPI and Postman Collection as the machine-readable source of truth.
+This handoff describes the Backend contracts implemented locally as of the generated 148-operation OpenAPI document. It does **not** claim that the latest local changes have been deployed. Use the generated OpenAPI and Postman Collection as the machine-readable source of truth.
 
 ## Shared browser rules
 
@@ -38,6 +38,8 @@ POST/PATCH /admin/articles[/ {id}]
 `POST /api/v1/admin/articles/{id}/body-suggestions` is available to ADMIN and SUPER_ADMIN and shares that same daily limit. It returns `{ bodyAr: ArticleRichTextBlock[] }` only; it never saves or changes the Article. Preview the returned blocks in the existing rich-text editor, and only after explicit editor acceptance call `PATCH /api/v1/admin/articles/{id}` with `{ bodyAr: suggestion.bodyAr }`. The suggestion may introduce only the supported block types (`paragraph`, `heading2`, `heading3`, `bulleted-list`, `numbered-list`, `quote`), and all blocks have non-empty text. The Backend rejects oversized input, truncated/invalid provider output, and output that drops a source HTTP(S) link or media URL; preserve the existing editor value on every error.
 
 `POST /api/v1/admin/articles/{id}/content-suggestions` is available to ADMIN and SUPER_ADMIN and makes one Gemini request for a consistent `{ titleAr, summaryAr, bodyAr }` suggestion. It shares the same daily limit and never saves changes. Preview all three fields together; the editor may accept or reject each value in local form state, then persist only accepted fields through the normal Article PATCH endpoint. `titleAr` is trimmed, required, and limited to 300 characters; `summaryAr` is trimmed, required, and limited to 20,000 characters; `bodyAr` uses the existing rich-text block contract. Retain the existing content if `413`, `502`, `503`, `504`, or either `429` quota error occurs.
+
+For unsaved creation or editing, use `POST /api/v1/admin/articles/content-suggestions` or `POST /api/v1/admin/articles/seo-suggestions` with exactly `{ titleAr, summaryAr, bodyAr }`; no ID, slug, status, relationship, image, or persisted Article is required. The request fields are all required: title is 1–300 trimmed characters, summary is 1–20,000 trimmed characters, and body is 1–500 supported rich-text blocks with non-empty text. Both endpoints are independent and consume one shared Gemini quota unit each. Always submit the latest form state: after accepting a content suggestion locally, include those accepted values in the next SEO request. Neither endpoint creates or updates an Article.
 
 English translation fields are optional unless explicitly noted. Omit an optional translation to preserve it on PATCH; send `null` only where the OpenAPI schema permits clearing it.
 

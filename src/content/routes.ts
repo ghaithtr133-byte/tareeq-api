@@ -10,7 +10,7 @@ import {
 import type { AuthEnv } from '../auth/types.js'
 import { ApiError, errorResponseSchema, successEnvelopeSchema, successResponse } from '../shared/http.js'
 import type { ContentRuntime } from './runtime.js'
-import { articleBodySuggestionSchema, articleContentSuggestionSchema, articleSeoSuggestionSchema } from './seo-suggestions.js'
+import { articleBodySuggestionSchema, articleContentSuggestionSchema, articleOptimizationInputSchema, articleSeoSuggestionSchema } from './seo-suggestions.js'
 import {
   adminQuerySchemas,
   contentCreateSchemas,
@@ -448,6 +448,40 @@ export const createContentRoutes = (
     const service = contentRuntime.getSeoSuggestionService?.()
     if (!service) throw new ApiError(503, 'SEO_SUGGESTIONS_NOT_CONFIGURED', 'SEO suggestions are not configured.')
     return c.json(successResponse(await service.suggestContent(id)), 200)
+  })
+
+  routes.openAPIRegistry.registerPath({
+    method: 'post', path: '/admin/articles/content-suggestions', tags: ['Admin — Articles'], summary: 'Generate unified Arabic Article content suggestions from unsaved form values',
+    description: 'ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns a non-persisted unified suggestion. Submit the latest form values on every request, including accepted content suggestions before requesting SEO suggestions.',
+    security: [{ accessCookie: [] }], request: { body: { required: true, content: { 'application/json': { schema: articleOptimizationInputSchema, example: { titleAr: 'دليل الدراسة الجامعية', summaryAr: 'ملخص عربي للموضوع.', bodyAr: [{ type: 'paragraph', text: 'محتوى عربي منظم.' }] } } } } },
+    responses: {
+      200: { description: 'Validated non-persisted content suggestion.', content: { 'application/json': { schema: successEnvelopeSchema(articleContentSuggestionSchema), example: { success: true, data: { titleAr: 'دليل الدراسة الجامعية', summaryAr: 'ملخص عربي واضح للموضوع.', bodyAr: [{ type: 'heading2', text: 'خطوات الاستعداد للدراسة' }, { type: 'paragraph', text: 'محتوى عربي منظم.' }] } } } } },
+      400: contentErrorResponses[400], 401: contentErrorResponses[401], 403: contentErrorResponses[403], 413: { description: 'Submitted content exceeds the safe bounded suggestion-input size.', content: { 'application/json': { schema: errorResponseSchema } } },
+      415: contentErrorResponses[415], 429: { description: 'Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.', content: { 'application/json': { schema: errorResponseSchema } } },
+      502: { description: 'Gemini returned invalid, incomplete, or link/media-lossy content.', content: { 'application/json': { schema: errorResponseSchema } } }, 503: { description: 'Gemini is not configured or its configured model is unavailable.', content: { 'application/json': { schema: errorResponseSchema } } }, 504: { description: 'Gemini timed out.', content: { 'application/json': { schema: errorResponseSchema } } },
+    },
+  })
+  adminRoutes.post('/articles/content-suggestions', async (c) => {
+    const service = contentRuntime.getSeoSuggestionService?.()
+    if (!service) throw new ApiError(503, 'SEO_SUGGESTIONS_NOT_CONFIGURED', 'SEO suggestions are not configured.')
+    return c.json(successResponse(await service.suggestContentInput(parse(articleOptimizationInputSchema, await readJson(c.req.raw)))), 200)
+  })
+
+  routes.openAPIRegistry.registerPath({
+    method: 'post', path: '/admin/articles/seo-suggestions', tags: ['Admin — Articles'], summary: 'Generate Arabic SEO suggestions from unsaved Article form values',
+    description: 'ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns non-persisted SEO metadata. This is independent of content optimization and shares its daily quota.',
+    security: [{ accessCookie: [] }], request: { body: { required: true, content: { 'application/json': { schema: articleOptimizationInputSchema, example: { titleAr: 'دليل الدراسة الجامعية', summaryAr: 'ملخص عربي للموضوع.', bodyAr: [{ type: 'paragraph', text: 'محتوى عربي منظم.' }] } } } } },
+    responses: {
+      200: { description: 'Validated non-persisted SEO suggestions.', content: { 'application/json': { schema: successEnvelopeSchema(articleSeoSuggestionSchema), example: { success: true, data: { seoTitleAr: 'دليل الدراسة الجامعية', seoDescriptionAr: 'تعرف على أهم المعلومات والخطوات للدراسة الجامعية.' } } } } },
+      400: contentErrorResponses[400], 401: contentErrorResponses[401], 403: contentErrorResponses[403], 413: { description: 'Submitted content exceeds the safe bounded suggestion-input size.', content: { 'application/json': { schema: errorResponseSchema } } },
+      415: contentErrorResponses[415], 429: { description: 'Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.', content: { 'application/json': { schema: errorResponseSchema } } },
+      502: { description: 'Gemini returned invalid metadata.', content: { 'application/json': { schema: errorResponseSchema } } }, 503: { description: 'Gemini is not configured or its configured model is unavailable.', content: { 'application/json': { schema: errorResponseSchema } } }, 504: { description: 'Gemini timed out.', content: { 'application/json': { schema: errorResponseSchema } } },
+    },
+  })
+  adminRoutes.post('/articles/seo-suggestions', async (c) => {
+    const service = contentRuntime.getSeoSuggestionService?.()
+    if (!service) throw new ApiError(503, 'SEO_SUGGESTIONS_NOT_CONFIGURED', 'SEO suggestions are not configured.')
+    return c.json(successResponse(await service.suggestSeoInput(parse(articleOptimizationInputSchema, await readJson(c.req.raw)))), 200)
   })
 
   for (const resource of contentResources) {

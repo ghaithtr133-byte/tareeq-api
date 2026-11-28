@@ -25044,6 +25044,684 @@
           ]
         },
         {
+          "name": "[MANUAL] Generate unified Arabic Article content suggestions from unsaved form values",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Origin",
+                "value": "{{origin}}",
+                "type": "text",
+                "description": "Required by the Backend CSRF origin check for authenticated state-changing requests."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/articles/content-suggestions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "articles",
+                "content-suggestions"
+              ]
+            },
+            "description": "ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns a non-persisted unified suggestion. Submit the latest form values on every request, including accepted content suggestions before requesting SEO suggestions.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Validated non-persisted content suggestion.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted.\n413: Submitted content exceeds the safe bounded suggestion-input size.\n415: The request body is not application/json.\n429: Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.\n502: Gemini returned invalid, incomplete, or link/media-lossy content.\n503: Gemini is not configured or its configured model is unavailable.\n504: Gemini timed out.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titleAr\": \"دليل الدراسة الجامعية\",\n  \"summaryAr\": \"ملخص عربي للموضوع.\",\n  \"bodyAr\": [\n    {\n      \"type\": \"paragraph\",\n      \"text\": \"محتوى عربي منظم.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 Validated non-persisted content suggestion.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{origin}}",
+                    "type": "text",
+                    "description": "Required by the Backend CSRF origin check for authenticated state-changing requests."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/articles/content-suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "articles",
+                    "content-suggestions"
+                  ]
+                },
+                "description": "ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns a non-persisted unified suggestion. Submit the latest form values on every request, including accepted content suggestions before requesting SEO suggestions.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Validated non-persisted content suggestion.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted.\n413: Submitted content exceeds the safe bounded suggestion-input size.\n415: The request body is not application/json.\n429: Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.\n502: Gemini returned invalid, incomplete, or link/media-lossy content.\n503: Gemini is not configured or its configured model is unavailable.\n504: Gemini timed out.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"titleAr\": \"دليل الدراسة الجامعية\",\n  \"summaryAr\": \"ملخص عربي للموضوع.\",\n  \"bodyAr\": [\n    {\n      \"type\": \"paragraph\",\n      \"text\": \"محتوى عربي منظم.\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"titleAr\": \"دليل الدراسة الجامعية\",\n    \"summaryAr\": \"ملخص عربي واضح للموضوع.\",\n    \"bodyAr\": [\n      {\n        \"type\": \"heading2\",\n        \"text\": \"خطوات الاستعداد للدراسة\"\n      },\n      {\n        \"type\": \"paragraph\",\n        \"text\": \"محتوى عربي منظم.\"\n      }\n    ]\n  }\n}"
+            },
+            {
+              "name": "400 Validation, publication prerequisite, or relationship error.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{origin}}",
+                    "type": "text",
+                    "description": "Required by the Backend CSRF origin check for authenticated state-changing requests."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/articles/content-suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "articles",
+                    "content-suggestions"
+                  ]
+                },
+                "description": "ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns a non-persisted unified suggestion. Submit the latest form values on every request, including accepted content suggestions before requesting SEO suggestions.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Validated non-persisted content suggestion.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted.\n413: Submitted content exceeds the safe bounded suggestion-input size.\n415: The request body is not application/json.\n429: Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.\n502: Gemini returned invalid, incomplete, or link/media-lossy content.\n503: Gemini is not configured or its configured model is unavailable.\n504: Gemini timed out.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"titleAr\": \"دليل الدراسة الجامعية\",\n  \"summaryAr\": \"ملخص عربي للموضوع.\",\n  \"bodyAr\": [\n    {\n      \"type\": \"paragraph\",\n      \"text\": \"محتوى عربي منظم.\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"The request contains invalid fields.\",\n    \"details\": {\n      \"fields\": {\n        \"titleAr\": [\n          \"Invalid input: expected string, received undefined\"\n        ]\n      }\n    }\n  }\n}"
+            },
+            {
+              "name": "401 Authentication is required.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{origin}}",
+                    "type": "text",
+                    "description": "Required by the Backend CSRF origin check for authenticated state-changing requests."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/articles/content-suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "articles",
+                    "content-suggestions"
+                  ]
+                },
+                "description": "ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns a non-persisted unified suggestion. Submit the latest form values on every request, including accepted content suggestions before requesting SEO suggestions.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Validated non-persisted content suggestion.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted.\n413: Submitted content exceeds the safe bounded suggestion-input size.\n415: The request body is not application/json.\n429: Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.\n502: Gemini returned invalid, incomplete, or link/media-lossy content.\n503: Gemini is not configured or its configured model is unavailable.\n504: Gemini timed out.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"titleAr\": \"دليل الدراسة الجامعية\",\n  \"summaryAr\": \"ملخص عربي للموضوع.\",\n  \"bodyAr\": [\n    {\n      \"type\": \"paragraph\",\n      \"text\": \"محتوى عربي منظم.\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"AUTHENTICATION_REQUIRED\",\n    \"message\": \"Authentication is required.\",\n    \"details\": {}\n  }\n}"
+            },
+            {
+              "name": "403 The administrator lacks permission or the request origin is not trusted.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{origin}}",
+                    "type": "text",
+                    "description": "Required by the Backend CSRF origin check for authenticated state-changing requests."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/articles/content-suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "articles",
+                    "content-suggestions"
+                  ]
+                },
+                "description": "ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns a non-persisted unified suggestion. Submit the latest form values on every request, including accepted content suggestions before requesting SEO suggestions.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Validated non-persisted content suggestion.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted.\n413: Submitted content exceeds the safe bounded suggestion-input size.\n415: The request body is not application/json.\n429: Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.\n502: Gemini returned invalid, incomplete, or link/media-lossy content.\n503: Gemini is not configured or its configured model is unavailable.\n504: Gemini timed out.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"titleAr\": \"دليل الدراسة الجامعية\",\n  \"summaryAr\": \"ملخص عربي للموضوع.\",\n  \"bodyAr\": [\n    {\n      \"type\": \"paragraph\",\n      \"text\": \"محتوى عربي منظم.\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"FORBIDDEN\",\n    \"message\": \"Insufficient permissions.\",\n    \"details\": {}\n  }\n}"
+            },
+            {
+              "name": "415 The request body is not application/json.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{origin}}",
+                    "type": "text",
+                    "description": "Required by the Backend CSRF origin check for authenticated state-changing requests."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/articles/content-suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "articles",
+                    "content-suggestions"
+                  ]
+                },
+                "description": "ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns a non-persisted unified suggestion. Submit the latest form values on every request, including accepted content suggestions before requesting SEO suggestions.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Validated non-persisted content suggestion.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted.\n413: Submitted content exceeds the safe bounded suggestion-input size.\n415: The request body is not application/json.\n429: Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.\n502: Gemini returned invalid, incomplete, or link/media-lossy content.\n503: Gemini is not configured or its configured model is unavailable.\n504: Gemini timed out.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"titleAr\": \"دليل الدراسة الجامعية\",\n  \"summaryAr\": \"ملخص عربي للموضوع.\",\n  \"bodyAr\": [\n    {\n      \"type\": \"paragraph\",\n      \"text\": \"محتوى عربي منظم.\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unsupported Media Type",
+              "code": 415,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"UNSUPPORTED_MEDIA_TYPE\",\n    \"message\": \"Content-Type must be application/json.\",\n    \"details\": {}\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "[MANUAL] Generate Arabic SEO suggestions from unsaved Article form values",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Origin",
+                "value": "{{origin}}",
+                "type": "text",
+                "description": "Required by the Backend CSRF origin check for authenticated state-changing requests."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/articles/seo-suggestions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "articles",
+                "seo-suggestions"
+              ]
+            },
+            "description": "ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns non-persisted SEO metadata. This is independent of content optimization and shares its daily quota.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Validated non-persisted SEO suggestions.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted.\n413: Submitted content exceeds the safe bounded suggestion-input size.\n415: The request body is not application/json.\n429: Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.\n502: Gemini returned invalid metadata.\n503: Gemini is not configured or its configured model is unavailable.\n504: Gemini timed out.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titleAr\": \"دليل الدراسة الجامعية\",\n  \"summaryAr\": \"ملخص عربي للموضوع.\",\n  \"bodyAr\": [\n    {\n      \"type\": \"paragraph\",\n      \"text\": \"محتوى عربي منظم.\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [
+            {
+              "name": "200 Validated non-persisted SEO suggestions.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{origin}}",
+                    "type": "text",
+                    "description": "Required by the Backend CSRF origin check for authenticated state-changing requests."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/articles/seo-suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "articles",
+                    "seo-suggestions"
+                  ]
+                },
+                "description": "ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns non-persisted SEO metadata. This is independent of content optimization and shares its daily quota.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Validated non-persisted SEO suggestions.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted.\n413: Submitted content exceeds the safe bounded suggestion-input size.\n415: The request body is not application/json.\n429: Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.\n502: Gemini returned invalid metadata.\n503: Gemini is not configured or its configured model is unavailable.\n504: Gemini timed out.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"titleAr\": \"دليل الدراسة الجامعية\",\n  \"summaryAr\": \"ملخص عربي للموضوع.\",\n  \"bodyAr\": [\n    {\n      \"type\": \"paragraph\",\n      \"text\": \"محتوى عربي منظم.\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"seoTitleAr\": \"دليل الدراسة الجامعية\",\n    \"seoDescriptionAr\": \"تعرف على أهم المعلومات والخطوات للدراسة الجامعية.\"\n  }\n}"
+            },
+            {
+              "name": "400 Validation, publication prerequisite, or relationship error.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{origin}}",
+                    "type": "text",
+                    "description": "Required by the Backend CSRF origin check for authenticated state-changing requests."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/articles/seo-suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "articles",
+                    "seo-suggestions"
+                  ]
+                },
+                "description": "ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns non-persisted SEO metadata. This is independent of content optimization and shares its daily quota.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Validated non-persisted SEO suggestions.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted.\n413: Submitted content exceeds the safe bounded suggestion-input size.\n415: The request body is not application/json.\n429: Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.\n502: Gemini returned invalid metadata.\n503: Gemini is not configured or its configured model is unavailable.\n504: Gemini timed out.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"titleAr\": \"دليل الدراسة الجامعية\",\n  \"summaryAr\": \"ملخص عربي للموضوع.\",\n  \"bodyAr\": [\n    {\n      \"type\": \"paragraph\",\n      \"text\": \"محتوى عربي منظم.\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"The request contains invalid fields.\",\n    \"details\": {\n      \"fields\": {\n        \"titleAr\": [\n          \"Invalid input: expected string, received undefined\"\n        ]\n      }\n    }\n  }\n}"
+            },
+            {
+              "name": "401 Authentication is required.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{origin}}",
+                    "type": "text",
+                    "description": "Required by the Backend CSRF origin check for authenticated state-changing requests."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/articles/seo-suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "articles",
+                    "seo-suggestions"
+                  ]
+                },
+                "description": "ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns non-persisted SEO metadata. This is independent of content optimization and shares its daily quota.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Validated non-persisted SEO suggestions.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted.\n413: Submitted content exceeds the safe bounded suggestion-input size.\n415: The request body is not application/json.\n429: Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.\n502: Gemini returned invalid metadata.\n503: Gemini is not configured or its configured model is unavailable.\n504: Gemini timed out.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"titleAr\": \"دليل الدراسة الجامعية\",\n  \"summaryAr\": \"ملخص عربي للموضوع.\",\n  \"bodyAr\": [\n    {\n      \"type\": \"paragraph\",\n      \"text\": \"محتوى عربي منظم.\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"AUTHENTICATION_REQUIRED\",\n    \"message\": \"Authentication is required.\",\n    \"details\": {}\n  }\n}"
+            },
+            {
+              "name": "403 The administrator lacks permission or the request origin is not trusted.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{origin}}",
+                    "type": "text",
+                    "description": "Required by the Backend CSRF origin check for authenticated state-changing requests."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/articles/seo-suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "articles",
+                    "seo-suggestions"
+                  ]
+                },
+                "description": "ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns non-persisted SEO metadata. This is independent of content optimization and shares its daily quota.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Validated non-persisted SEO suggestions.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted.\n413: Submitted content exceeds the safe bounded suggestion-input size.\n415: The request body is not application/json.\n429: Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.\n502: Gemini returned invalid metadata.\n503: Gemini is not configured or its configured model is unavailable.\n504: Gemini timed out.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"titleAr\": \"دليل الدراسة الجامعية\",\n  \"summaryAr\": \"ملخص عربي للموضوع.\",\n  \"bodyAr\": [\n    {\n      \"type\": \"paragraph\",\n      \"text\": \"محتوى عربي منظم.\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"FORBIDDEN\",\n    \"message\": \"Insufficient permissions.\",\n    \"details\": {}\n  }\n}"
+            },
+            {
+              "name": "415 The request body is not application/json.",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Origin",
+                    "value": "{{origin}}",
+                    "type": "text",
+                    "description": "Required by the Backend CSRF origin check for authenticated state-changing requests."
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/admin/articles/seo-suggestions",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "admin",
+                    "articles",
+                    "seo-suggestions"
+                  ]
+                },
+                "description": "ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns non-persisted SEO metadata. This is independent of content optimization and shares its daily quota.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Validated non-persisted SEO suggestions.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted.\n413: Submitted content exceeds the safe bounded suggestion-input size.\n415: The request body is not application/json.\n429: Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.\n502: Gemini returned invalid metadata.\n503: Gemini is not configured or its configured model is unavailable.\n504: Gemini timed out.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"titleAr\": \"دليل الدراسة الجامعية\",\n  \"summaryAr\": \"ملخص عربي للموضوع.\",\n  \"bodyAr\": [\n    {\n      \"type\": \"paragraph\",\n      \"text\": \"محتوى عربي منظم.\"\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unsupported Media Type",
+              "code": 415,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"UNSUPPORTED_MEDIA_TYPE\",\n    \"message\": \"Content-Type must be application/json.\",\n    \"details\": {}\n  }\n}"
+            }
+          ]
+        },
+        {
           "name": "[MANUAL] Create an article",
           "request": {
             "method": "POST",

@@ -19,11 +19,17 @@ export const articleBodySuggestionSchema = z.object({
   bodyAr: z.array(richTextBlockSchema).min(1).max(500),
 }).openapi('ArticleBodySuggestion')
 
+export const articleOptimizationInputSchema = z.object({
+  titleAr: articleTitleArSchema,
+  summaryAr: articleSummaryArSchema,
+  bodyAr: z.array(richTextBlockSchema).min(1).max(500),
+}).strict().openapi('ArticleOptimizationInput')
+
 export const articleContentSuggestionSchema = z.object({
   titleAr: articleTitleArSchema,
   summaryAr: articleSummaryArSchema,
   bodyAr: z.array(richTextBlockSchema).min(1).max(500),
-}).openapi('ArticleContentSuggestion')
+}).strict().openapi('ArticleContentSuggestion')
 
 type ArticleSeoSource = { titleAr: string; summaryAr: string; bodyAr: unknown }
 type GeminiCandidate = { finishReason?: string; content?: { parts?: Array<{ text?: string }> } }
@@ -48,6 +54,9 @@ const arabicBodyText = (body: unknown) => Array.isArray(body)
     ? [(block as { text: string }).text.trim()]
     : []).filter(Boolean).join('\n').slice(0, 20_000)
   : ''
+
+const bodyText = (bodyAr: z.infer<typeof articleOptimizationInputSchema>['bodyAr']) => bodyAr
+  .map(({ text }) => text.trim()).filter(Boolean).join('\n')
 
 const utcDay = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
 
@@ -222,20 +231,51 @@ export class ArticleSeoSuggestionService {
     private readonly dailyLimit = 100,
   ) {}
 
-  async suggest(articleId: string) {
+  private requireClient() {
     if (!this.client) throw new ApiError(503, 'SEO_SUGGESTIONS_NOT_CONFIGURED', 'SEO suggestions are not configured.')
+    return this.client
+  }
+
+  private async consumeQuota() {
+    const now = this.now()
+    if (!await this.repository.consumeGeminiDailyQuota(utcDay(now), this.dailyLimit)) {
+      throw new ApiError(429, 'GEMINI_DAILY_LIMIT_REACHED', 'تم الوصول إلى الحد اليومي لاقتراحات تحسين محركات البحث. حاول مجدداً غداً.', { remainingRequests: 0, resetAt: utcResetAt(now) })
+    }
+  }
+
+  private optimizationInput(input: unknown) {
+    const source = articleOptimizationInputSchema.safeParse(input)
+    if (!source.success) throw new ApiError(400, 'CONTENT_SUGGESTION_SOURCE_INVALID', 'The Article must contain valid Arabic title, summary, and rich-text body content.')
+    if (JSON.stringify(source.data).length > CONTENT_SUGGESTION_MAX_SOURCE_CHARS) {
+      throw new ApiError(413, 'CONTENT_SUGGESTION_SOURCE_TOO_LARGE', 'The Article content is too large for a safe optimization suggestion.')
+    }
+    return source.data
+  }
+
+  private validateContentSuggestion(result: unknown, source: z.infer<typeof articleOptimizationInputSchema>) {
+    const suggested = articleContentSuggestionSchema.safeParse(result)
+    if (!suggested.success) throw new ApiError(502, 'SEO_SUGGESTION_INVALID_RESPONSE', 'The SEO suggestion provider returned an invalid response.', {
+      failureCategory: 'CONTENT_FIELD_VALIDATION', model: 'client-mock-or-unavailable', finishReason: null,
+      tokenCounts: { prompt: null, candidates: null, total: null },
+      validationFields: [...new Set(suggested.error.issues.map((issue) => issue.path.join('.')).filter(Boolean))],
+    })
+    const suggestedText = suggested.data.bodyAr.map(({ text }) => text).join('\n')
+    const missingProtectedReferences = protectedReferences(source.bodyAr).filter((reference) => !suggestedText.includes(reference))
+    if (missingProtectedReferences.length) throw new ApiError(502, 'SEO_SUGGESTION_INVALID_RESPONSE', 'The SEO suggestion provider returned an invalid response.', {
+      failureCategory: 'PRESERVED_LINK_OR_MEDIA_MISSING', model: 'client-mock-or-unavailable', finishReason: null,
+      tokenCounts: { prompt: null, candidates: null, total: null },
+    })
+    return suggested.data
+  }
+
+  async suggest(articleId: string) {
+    const client = this.requireClient()
     const article = await this.repository.findArticleSeoSource(articleId)
     if (!article) throw new ApiError(404, 'CONTENT_NOT_FOUND', 'Article not found.')
     const bodyAr = arabicBodyText(article.bodyAr)
     if (!bodyAr) throw new ApiError(400, 'SEO_SUGGESTION_SOURCE_INVALID', 'The Article must contain Arabic body content.')
-    const now = this.now()
-    if (!await this.repository.consumeGeminiDailyQuota(utcDay(now), this.dailyLimit)) {
-      throw new ApiError(429, 'GEMINI_DAILY_LIMIT_REACHED', 'تم الوصول إلى الحد اليومي لاقتراحات تحسين محركات البحث. حاول مجدداً غداً.', {
-        remainingRequests: 0,
-        resetAt: utcResetAt(now),
-      })
-    }
-    const result = await this.client.suggest({ titleAr: article.titleAr, summaryAr: article.summaryAr, bodyAr })
+    await this.consumeQuota()
+    const result = await client.suggest({ titleAr: article.titleAr, summaryAr: article.summaryAr, bodyAr })
     const parsed = articleSeoSuggestionSchema.safeParse(result)
     if (!parsed.success) throw new ApiError(502, 'SEO_SUGGESTION_INVALID_RESPONSE', 'The SEO suggestion provider returned an invalid response.', {
       failureCategory: 'SEO_FIELD_VALIDATION', model: 'client-mock-or-unavailable', finishReason: null,
@@ -246,7 +286,7 @@ export class ArticleSeoSuggestionService {
   }
 
   async suggestBody(articleId: string) {
-    if (!this.client) throw new ApiError(503, 'SEO_SUGGESTIONS_NOT_CONFIGURED', 'SEO suggestions are not configured.')
+    const client = this.requireClient()
     const article = await this.repository.findArticleSeoSource(articleId)
     if (!article) throw new ApiError(404, 'CONTENT_NOT_FOUND', 'Article not found.')
     const source = articleBodySuggestionSchema.safeParse({ bodyAr: article.bodyAr })
@@ -254,11 +294,8 @@ export class ArticleSeoSuggestionService {
     if (JSON.stringify(source.data.bodyAr).length > BODY_SUGGESTION_MAX_SOURCE_CHARS) {
       throw new ApiError(413, 'BODY_SUGGESTION_SOURCE_TOO_LARGE', 'The Article body is too large for a safe optimization suggestion.')
     }
-    const now = this.now()
-    if (!await this.repository.consumeGeminiDailyQuota(utcDay(now), this.dailyLimit)) {
-      throw new ApiError(429, 'GEMINI_DAILY_LIMIT_REACHED', 'تم الوصول إلى الحد اليومي لاقتراحات تحسين محركات البحث. حاول مجدداً غداً.', { remainingRequests: 0, resetAt: utcResetAt(now) })
-    }
-    const result = await this.client.suggestBody({ titleAr: article.titleAr, summaryAr: article.summaryAr, bodyAr: source.data.bodyAr })
+    await this.consumeQuota()
+    const result = await client.suggestBody({ titleAr: article.titleAr, summaryAr: article.summaryAr, bodyAr: source.data.bodyAr })
     const suggested = articleBodySuggestionSchema.safeParse(result)
     if (!suggested.success) throw new ApiError(502, 'SEO_SUGGESTION_INVALID_RESPONSE', 'The SEO suggestion provider returned an invalid response.', {
       failureCategory: 'BODY_FIELD_VALIDATION', model: 'client-mock-or-unavailable', finishReason: null,
@@ -275,32 +312,31 @@ export class ArticleSeoSuggestionService {
   }
 
   async suggestContent(articleId: string) {
-    if (!this.client) throw new ApiError(503, 'SEO_SUGGESTIONS_NOT_CONFIGURED', 'SEO suggestions are not configured.')
+    this.requireClient()
     const article = await this.repository.findArticleSeoSource(articleId)
     if (!article) throw new ApiError(404, 'CONTENT_NOT_FOUND', 'Article not found.')
-    const source = articleContentSuggestionSchema.safeParse(article)
-    if (!source.success) throw new ApiError(400, 'CONTENT_SUGGESTION_SOURCE_INVALID', 'The Article must contain valid Arabic title, summary, and rich-text body content.')
-    if (JSON.stringify(source.data).length > CONTENT_SUGGESTION_MAX_SOURCE_CHARS) {
-      throw new ApiError(413, 'CONTENT_SUGGESTION_SOURCE_TOO_LARGE', 'The Article content is too large for a safe optimization suggestion.')
-    }
-    const now = this.now()
-    if (!await this.repository.consumeGeminiDailyQuota(utcDay(now), this.dailyLimit)) {
-      throw new ApiError(429, 'GEMINI_DAILY_LIMIT_REACHED', 'تم الوصول إلى الحد اليومي لاقتراحات تحسين محركات البحث. حاول مجدداً غداً.', { remainingRequests: 0, resetAt: utcResetAt(now) })
-    }
-    const result = await this.client.suggestContent(source.data)
-    const suggested = articleContentSuggestionSchema.safeParse(result)
-    if (!suggested.success) throw new ApiError(502, 'SEO_SUGGESTION_INVALID_RESPONSE', 'The SEO suggestion provider returned an invalid response.', {
-      failureCategory: 'CONTENT_FIELD_VALIDATION', model: 'client-mock-or-unavailable', finishReason: null,
+    return this.suggestContentInput(article)
+  }
+
+  async suggestContentInput(input: unknown) {
+    const client = this.requireClient()
+    const source = this.optimizationInput(input)
+    await this.consumeQuota()
+    return this.validateContentSuggestion(await client.suggestContent(source), source)
+  }
+
+  async suggestSeoInput(input: unknown) {
+    const client = this.requireClient()
+    const source = this.optimizationInput(input)
+    await this.consumeQuota()
+    const result = await client.suggest({ titleAr: source.titleAr, summaryAr: source.summaryAr, bodyAr: bodyText(source.bodyAr) })
+    const parsed = articleSeoSuggestionSchema.safeParse(result)
+    if (!parsed.success) throw new ApiError(502, 'SEO_SUGGESTION_INVALID_RESPONSE', 'The SEO suggestion provider returned an invalid response.', {
+      failureCategory: 'SEO_FIELD_VALIDATION', model: 'client-mock-or-unavailable', finishReason: null,
       tokenCounts: { prompt: null, candidates: null, total: null },
-      validationFields: [...new Set(suggested.error.issues.map((issue) => issue.path.join('.')).filter(Boolean))],
+      validationFields: [...new Set(parsed.error.issues.map((issue) => issue.path.join('.')).filter(Boolean))],
     })
-    const suggestedText = suggested.data.bodyAr.map(({ text }) => text).join('\n')
-    const missingProtectedReferences = protectedReferences(source.data.bodyAr).filter((reference) => !suggestedText.includes(reference))
-    if (missingProtectedReferences.length) throw new ApiError(502, 'SEO_SUGGESTION_INVALID_RESPONSE', 'The SEO suggestion provider returned an invalid response.', {
-      failureCategory: 'PRESERVED_LINK_OR_MEDIA_MISSING', model: 'client-mock-or-unavailable', finishReason: null,
-      tokenCounts: { prompt: null, candidates: null, total: null },
-    })
-    return suggested.data
+    return parsed.data
   }
 }
 

@@ -108,4 +108,17 @@ describe('ArticleSeoSuggestionService', () => {
     const service = new ArticleSeoSuggestionService(repository(), client({}, {}, { titleAr: '', summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }] }))
     await expect(service.suggestContent('a0000000-0000-4000-8000-000000000001')).rejects.toMatchObject({ status: 502, code: 'SEO_SUGGESTION_INVALID_RESPONSE', details: { failureCategory: 'CONTENT_FIELD_VALIDATION', validationFields: ['titleAr'] } })
   })
+
+  it('rejects oversized unsaved content before quota consumption or a provider call', async () => {
+    let quotaCalls = 0
+    let providerCalls = 0
+    const service = new ArticleSeoSuggestionService({
+      findArticleSeoSource: async () => { throw new Error('unsaved input must not read an Article') },
+      consumeGeminiDailyQuota: async () => { quotaCalls += 1; return true },
+    }, {
+      suggest: async () => ({}), suggestBody: async () => ({}), suggestContent: async () => { providerCalls += 1; return {} },
+    })
+    await expect(service.suggestContentInput({ titleAr: 'عنوان', summaryAr: 'ملخص', bodyAr: Array.from({ length: 4 }, () => ({ type: 'paragraph', text: 'ا'.repeat(9_000) })) })).rejects.toMatchObject({ status: 413, code: 'CONTENT_SUGGESTION_SOURCE_TOO_LARGE' })
+    expect({ quotaCalls, providerCalls }).toEqual({ quotaCalls: 0, providerCalls: 0 })
+  })
 })

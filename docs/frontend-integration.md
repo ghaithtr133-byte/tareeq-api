@@ -92,7 +92,7 @@ For real authenticated browser testing, use the shared-site production domains o
 
 `ADMIN` and `SUPER_ADMIN` have the same Content Management and FAQ-management permissions. Audit-log review, existing Admin-account management, About Us editing, site-settings updates, analytics reporting, and permanent submission deletion are SUPER_ADMIN-only. There is no Admin creation or deletion endpoint.
 
-The local generated OpenAPI contains exactly 146 operations:
+The local generated OpenAPI contains exactly 148 operations:
 
 | Group | Operations | Access |
 | --- | ---: | --- |
@@ -323,6 +323,28 @@ await adminApi.patch(`/admin/articles/${articleId}`, {
 ```
 
 The endpoint makes one Gemini request and one shared daily-quota consumption for all three fields. It never persists a suggestion or alters status, slug, SEO metadata, or publication timestamps. `titleAr` is a required trimmed string up to 300 characters; `summaryAr` is a required trimmed string up to 20,000 characters; `bodyAr` is the same non-empty array of supported rich-text blocks used by Article PATCH. On `413 CONTENT_SUGGESTION_SOURCE_TOO_LARGE`, `502 SEO_SUGGESTION_INVALID_RESPONSE`, `503`, `504`, or either documented `429`, keep all current form values and offer retry/manual editing.
+
+### Optimize unsaved Article form values
+
+```ts
+const currentContent = {
+  titleAr: form.titleAr,
+  summaryAr: form.summaryAr,
+  bodyAr: form.bodyAr,
+}
+
+const contentSuggestion = await adminApi.post('/admin/articles/content-suggestions', currentContent)
+// Preview and selectively apply contentSuggestion.data.data to local form state only.
+
+const seoSuggestion = await adminApi.post('/admin/articles/seo-suggestions', {
+  titleAr: form.titleAr,
+  summaryAr: form.summaryAr,
+  bodyAr: form.bodyAr,
+})
+// Save once later through the normal POST /admin/articles or PATCH /admin/articles/{id}.
+```
+
+Both unsaved endpoints require only the current `titleAr`, `summaryAr`, and `bodyAr`; they do not require an Article ID or read/write any Article. Do not send slug, status, images, relationships, SEO fields, model settings, or extra fields. All three fields are required: title is 1–300 trimmed characters, summary is 1–20,000 trimmed characters, and body has 1–500 supported non-empty rich-text blocks. They are independent: SEO can run first, or immediately after locally accepting content changes. Each successful request consumes one shared UTC-day Gemini quota unit. On validation, size, provider, or quota errors, preserve current form values and let the editor retry or edit manually.
 
 ### Optional top-level manual ordering
 
@@ -983,7 +1005,7 @@ Admins use `GET`/`POST`/`PATCH .../order` at `/admin/countries/{countryId}/study
 
 The repository includes:
 
-- `docs/postman/tareeq-api.postman_collection.json` — all 146 operations.
+- `docs/postman/tareeq-api.postman_collection.json` — all 148 operations.
 - `docs/postman/tareeq-api.read-only-smoke.postman_collection.json` — Health plus five safe public list requests.
 - Local and Vercel Postman environments. The Vercel environment uses the production custom API and Admin origins.
 
