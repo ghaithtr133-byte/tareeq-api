@@ -3,11 +3,12 @@ import { z } from '@hono/zod-openapi'
 import { getGeminiConfig, type GeminiConfig } from '../config/env.js'
 import { getPrisma } from '../database/client.js'
 import { ApiError } from '../shared/http.js'
-import { richTextBlockSchema, seoDescriptionArSchema, seoTitleArSchema } from './schemas.js'
+import { articleSummaryArSchema, articleTitleArSchema, richTextBlockSchema, seoDescriptionArSchema, seoTitleArSchema } from './schemas.js'
 
 const REQUEST_TIMEOUT_MS = 10_000
 const BODY_SUGGESTION_MAX_SOURCE_CHARS = 24_000
 const BODY_SUGGESTION_MAX_OUTPUT_TOKENS = 4_096
+const CONTENT_SUGGESTION_MAX_SOURCE_CHARS = 32_000
 
 export const articleSeoSuggestionSchema = z.object({
   seoTitleAr: seoTitleArSchema,
@@ -17,6 +18,12 @@ export const articleSeoSuggestionSchema = z.object({
 export const articleBodySuggestionSchema = z.object({
   bodyAr: z.array(richTextBlockSchema).min(1).max(500),
 }).openapi('ArticleBodySuggestion')
+
+export const articleContentSuggestionSchema = z.object({
+  titleAr: articleTitleArSchema,
+  summaryAr: articleSummaryArSchema,
+  bodyAr: z.array(richTextBlockSchema).min(1).max(500),
+}).openapi('ArticleContentSuggestion')
 
 type ArticleSeoSource = { titleAr: string; summaryAr: string; bodyAr: unknown }
 type GeminiCandidate = { finishReason?: string; content?: { parts?: Array<{ text?: string }> } }
@@ -33,6 +40,7 @@ export interface ArticleSeoSuggestionRepository {
 export interface GeminiSeoClient {
   suggest(source: { titleAr: string; summaryAr: string; bodyAr: string }): Promise<unknown>
   suggestBody(source: { titleAr: string; summaryAr: string; bodyAr: z.infer<typeof articleBodySuggestionSchema>['bodyAr'] }): Promise<unknown>
+  suggestContent(source: z.infer<typeof articleContentSuggestionSchema>): Promise<unknown>
 }
 
 const arabicBodyText = (body: unknown) => Array.isArray(body)
@@ -97,6 +105,15 @@ export const parseGeminiBodyResponse = (response: GeminiResponse | null, model: 
   const validated = articleBodySuggestionSchema.safeParse(parsed)
   if (!validated.success) {
     throw invalidGeminiResponse(model, 'BODY_FIELD_VALIDATION', response, [...new Set(validated.error.issues.map((issue) => issue.path.join('.')).filter(Boolean))])
+  }
+  return validated.data
+}
+
+export const parseGeminiContentResponse = (response: GeminiResponse | null, model: string) => {
+  const parsed = parseJsonResponse(response, model)
+  const validated = articleContentSuggestionSchema.safeParse(parsed)
+  if (!validated.success) {
+    throw invalidGeminiResponse(model, 'CONTENT_FIELD_VALIDATION', response, [...new Set(validated.error.issues.map((issue) => issue.path.join('.')).filter(Boolean))])
   }
   return validated.data
 }
@@ -172,6 +189,24 @@ export class GeminiApiSeoClient implements GeminiSeoClient {
       },
     }), this.config.model)
   }
+
+  async suggestContent(source: z.infer<typeof articleContentSuggestionSchema>) {
+    return parseGeminiContentResponse(await this.generate([
+      'حسن عنوان المقال وملخصه ونصه العربي معاً لمحركات البحث والوضوح والعناوين والتنظيم، واعتمد حصراً على الحقائق الموجودة في المصدر.',
+      'أعد JSON فقط بالشكل {"titleAr":"...","summaryAr":"...","bodyAr":[{"type":"paragraph|heading2|heading3|bulleted-list|numbered-list|quote","text":"..."}]}.',
+      'يجب أن تبقى الحقول الثلاثة متسقة. لا تضف حقائق أو روابط أو وسائط جديدة. حافظ حرفياً على جميع الروابط وعناوين الصور أو الوسائط، ولا تحذف أو تغير بنية أي رابط أو وسم أو محتوى وسائط.',
+      'لا ترجع نصاً جزئياً. استخدم أنواع المحرر المدعومة فقط، وكل كتلة يجب أن تحتوي نصاً غير فارغ.',
+      `المصدر المنظم: ${JSON.stringify(source)}`,
+    ].join('\n'), {
+      responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: BODY_SUGGESTION_MAX_OUTPUT_TOKENS,
+      responseSchema: {
+        type: 'OBJECT', properties: {
+          titleAr: { type: 'STRING' }, summaryAr: { type: 'STRING' },
+          bodyAr: { type: 'ARRAY', items: { type: 'OBJECT', properties: { type: { type: 'STRING' }, text: { type: 'STRING' } }, required: ['type', 'text'] } },
+        }, required: ['titleAr', 'summaryAr', 'bodyAr'],
+      },
+    }), this.config.model)
+  }
 }
 
 export class ArticleSeoSuggestionService {
@@ -222,6 +257,35 @@ export class ArticleSeoSuggestionService {
     const suggested = articleBodySuggestionSchema.safeParse(result)
     if (!suggested.success) throw new ApiError(502, 'SEO_SUGGESTION_INVALID_RESPONSE', 'The SEO suggestion provider returned an invalid response.', {
       failureCategory: 'BODY_FIELD_VALIDATION', model: 'client-mock-or-unavailable', finishReason: null,
+      tokenCounts: { prompt: null, candidates: null, total: null },
+      validationFields: [...new Set(suggested.error.issues.map((issue) => issue.path.join('.')).filter(Boolean))],
+    })
+    const suggestedText = suggested.data.bodyAr.map(({ text }) => text).join('\n')
+    const missingProtectedReferences = protectedReferences(source.data.bodyAr).filter((reference) => !suggestedText.includes(reference))
+    if (missingProtectedReferences.length) throw new ApiError(502, 'SEO_SUGGESTION_INVALID_RESPONSE', 'The SEO suggestion provider returned an invalid response.', {
+      failureCategory: 'PRESERVED_LINK_OR_MEDIA_MISSING', model: 'client-mock-or-unavailable', finishReason: null,
+      tokenCounts: { prompt: null, candidates: null, total: null },
+    })
+    return suggested.data
+  }
+
+  async suggestContent(articleId: string) {
+    if (!this.client) throw new ApiError(503, 'SEO_SUGGESTIONS_NOT_CONFIGURED', 'SEO suggestions are not configured.')
+    const article = await this.repository.findArticleSeoSource(articleId)
+    if (!article) throw new ApiError(404, 'CONTENT_NOT_FOUND', 'Article not found.')
+    const source = articleContentSuggestionSchema.safeParse(article)
+    if (!source.success) throw new ApiError(400, 'CONTENT_SUGGESTION_SOURCE_INVALID', 'The Article must contain valid Arabic title, summary, and rich-text body content.')
+    if (JSON.stringify(source.data).length > CONTENT_SUGGESTION_MAX_SOURCE_CHARS) {
+      throw new ApiError(413, 'CONTENT_SUGGESTION_SOURCE_TOO_LARGE', 'The Article content is too large for a safe optimization suggestion.')
+    }
+    const now = this.now()
+    if (!await this.repository.consumeGeminiDailyQuota(utcDay(now), this.dailyLimit)) {
+      throw new ApiError(429, 'GEMINI_DAILY_LIMIT_REACHED', 'تم الوصول إلى الحد اليومي لاقتراحات تحسين محركات البحث. حاول مجدداً غداً.', { remainingRequests: 0, resetAt: utcResetAt(now) })
+    }
+    const result = await this.client.suggestContent(source.data)
+    const suggested = articleContentSuggestionSchema.safeParse(result)
+    if (!suggested.success) throw new ApiError(502, 'SEO_SUGGESTION_INVALID_RESPONSE', 'The SEO suggestion provider returned an invalid response.', {
+      failureCategory: 'CONTENT_FIELD_VALIDATION', model: 'client-mock-or-unavailable', finishReason: null,
       tokenCounts: { prompt: null, candidates: null, total: null },
       validationFields: [...new Set(suggested.error.issues.map((issue) => issue.path.join('.')).filter(Boolean))],
     })

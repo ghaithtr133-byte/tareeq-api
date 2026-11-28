@@ -1,6 +1,6 @@
 # Admin Frontend handoff — Merna
 
-This handoff describes the Backend contracts implemented locally as of the generated 145-operation OpenAPI document. It does **not** claim that the latest local changes have been deployed. Use the generated OpenAPI and Postman Collection as the machine-readable source of truth.
+This handoff describes the Backend contracts implemented locally as of the generated 146-operation OpenAPI document. It does **not** claim that the latest local changes have been deployed. Use the generated OpenAPI and Postman Collection as the machine-readable source of truth.
 
 ## Shared browser rules
 
@@ -36,6 +36,8 @@ POST/PATCH /admin/articles[/ {id}]
 `POST /api/v1/admin/articles/{id}/seo-suggestions` is available to ADMIN and SUPER_ADMIN. It returns `{ seoTitleAr, seoDescriptionAr }` only; the Dashboard must let the editor review and explicitly save either value through the existing Article PATCH endpoint. The endpoint never changes Article status, slug, publication timestamps, or content. `GEMINI_DAILY_LIMIT` defaults to 100 requests per UTC day (maximum 500). On `429`, distinguish `GEMINI_DAILY_LIMIT_REACHED` (`remainingRequests: 0`, `resetAt`) from `GEMINI_PROVIDER_QUOTA_EXCEEDED` (optional provider-supplied `retryAfterSeconds` only).
 
 `POST /api/v1/admin/articles/{id}/body-suggestions` is available to ADMIN and SUPER_ADMIN and shares that same daily limit. It returns `{ bodyAr: ArticleRichTextBlock[] }` only; it never saves or changes the Article. Preview the returned blocks in the existing rich-text editor, and only after explicit editor acceptance call `PATCH /api/v1/admin/articles/{id}` with `{ bodyAr: suggestion.bodyAr }`. The suggestion may introduce only the supported block types (`paragraph`, `heading2`, `heading3`, `bulleted-list`, `numbered-list`, `quote`), and all blocks have non-empty text. The Backend rejects oversized input, truncated/invalid provider output, and output that drops a source HTTP(S) link or media URL; preserve the existing editor value on every error.
+
+`POST /api/v1/admin/articles/{id}/content-suggestions` is available to ADMIN and SUPER_ADMIN and makes one Gemini request for a consistent `{ titleAr, summaryAr, bodyAr }` suggestion. It shares the same daily limit and never saves changes. Preview all three fields together; the editor may accept or reject each value in local form state, then persist only accepted fields through the normal Article PATCH endpoint. `titleAr` is trimmed, required, and limited to 300 characters; `summaryAr` is trimmed, required, and limited to 20,000 characters; `bodyAr` uses the existing rich-text block contract. Retain the existing content if `413`, `502`, `503`, `504`, or either `429` quota error occurs.
 
 English translation fields are optional unless explicitly noted. Omit an optional translation to preserve it on PATCH; send `null` only where the OpenAPI schema permits clearing it.
 

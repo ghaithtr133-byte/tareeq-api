@@ -175,10 +175,13 @@ export const serviceCreateSchema = z
   .strict()
   .openapi('ServiceCreateRequest')
 
+export const articleTitleArSchema = z.string().trim().min(1).max(300)
+export const articleSummaryArSchema = requiredArabicText
+
 const articleFields = {
-    titleAr: z.string().trim().min(1).max(300),
+    titleAr: articleTitleArSchema,
     titleEn: z.string().trim().min(1).max(300).optional(),
-    summaryAr: requiredArabicText,
+    summaryAr: articleSummaryArSchema,
     summaryEn: optionalText,
     bodyAr: z.array(richTextBlockSchema).min(1).max(500),
     bodyEn: z.array(richTextBlockSchema).min(1).max(500).nullable().optional(),

@@ -10,7 +10,7 @@ import {
 import type { AuthEnv } from '../auth/types.js'
 import { ApiError, errorResponseSchema, successEnvelopeSchema, successResponse } from '../shared/http.js'
 import type { ContentRuntime } from './runtime.js'
-import { articleBodySuggestionSchema, articleSeoSuggestionSchema } from './seo-suggestions.js'
+import { articleBodySuggestionSchema, articleContentSuggestionSchema, articleSeoSuggestionSchema } from './seo-suggestions.js'
 import {
   adminQuerySchemas,
   contentCreateSchemas,
@@ -427,6 +427,27 @@ export const createContentRoutes = (
     const service = contentRuntime.getSeoSuggestionService?.()
     if (!service) throw new ApiError(503, 'SEO_SUGGESTIONS_NOT_CONFIGURED', 'SEO suggestions are not configured.')
     return c.json(successResponse(await service.suggestBody(id)), 200)
+  })
+
+  routes.openAPIRegistry.registerPath({
+    method: 'post', path: '/admin/articles/{id}/content-suggestions', tags: ['Admin — Articles'], summary: 'Generate unified Arabic Article content suggestions',
+    description: 'ADMIN or SUPER_ADMIN only. Sends only the selected Article’s Arabic title, summary, and structured Arabic body in one Gemini request. The validated suggestion is never persisted and does not change status, slug, SEO metadata, or publication timestamps. The provider must preserve every source HTTP(S) link or media reference; invalid, incomplete, or truncated output is rejected. This endpoint shares the durable project-wide GEMINI_DAILY_LIMIT with the existing Article suggestion endpoints.',
+    security: [{ accessCookie: [] }], request: { params: uuidParamSchema },
+    responses: {
+      200: { description: 'Validated unified content suggestion; the Article is unchanged.', content: { 'application/json': { schema: successEnvelopeSchema(articleContentSuggestionSchema), example: { success: true, data: { titleAr: 'دليل الدراسة الجامعية', summaryAr: 'ملخص عربي واضح للموضوع.', bodyAr: [{ type: 'heading2', text: 'خطوات الاستعداد للدراسة' }, { type: 'paragraph', text: 'محتوى عربي منظم يحافظ على الروابط والوسائط.' }] } } } } },
+      400: contentErrorResponses[400], 401: contentErrorResponses[401], 403: contentErrorResponses[403], 404: contentErrorResponses[404],
+      413: { description: 'The stored Article content exceeds the safe bounded suggestion-input size.', content: { 'application/json': { schema: errorResponseSchema } } },
+      429: { description: 'Either `GEMINI_DAILY_LIMIT_REACHED` with `{ remainingRequests: 0, resetAt }`, or `GEMINI_PROVIDER_QUOTA_EXCEEDED` with optional provider-supplied `{ retryAfterSeconds }`.', content: { 'application/json': { schema: errorResponseSchema } } },
+      502: { description: 'Gemini returned invalid, incomplete, or link/media-lossy content; no partial suggestion is returned.', content: { 'application/json': { schema: errorResponseSchema } } },
+      503: { description: 'Gemini is not configured or its configured model is unavailable.', content: { 'application/json': { schema: errorResponseSchema } } },
+      504: { description: 'Gemini did not respond before the bounded request timeout.', content: { 'application/json': { schema: errorResponseSchema } } },
+    },
+  })
+  adminRoutes.post('/articles/:id/content-suggestions', async (c) => {
+    const { id } = parse(uuidParamSchema, { id: c.req.param('id') })
+    const service = contentRuntime.getSeoSuggestionService?.()
+    if (!service) throw new ApiError(503, 'SEO_SUGGESTIONS_NOT_CONFIGURED', 'SEO suggestions are not configured.')
+    return c.json(successResponse(await service.suggestContent(id)), 200)
   })
 
   for (const resource of contentResources) {

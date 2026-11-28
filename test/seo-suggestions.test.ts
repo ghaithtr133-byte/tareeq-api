@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ApiError } from '../src/shared/http.js'
-import { ArticleSeoSuggestionService, parseGeminiBodyResponse, parseGeminiSeoResponse, type ArticleSeoSuggestionRepository, type GeminiSeoClient } from '../src/content/seo-suggestions.js'
+import { ArticleSeoSuggestionService, parseGeminiBodyResponse, parseGeminiContentResponse, parseGeminiSeoResponse, type ArticleSeoSuggestionRepository, type GeminiSeoClient } from '../src/content/seo-suggestions.js'
 
 const article = { titleAr: 'دليل الدراسة', summaryAr: 'ملخص الدراسة الجامعية', bodyAr: [{ type: 'paragraph', text: 'محتوى عربي صالح للاقتراح.' }] }
 
@@ -10,9 +10,10 @@ const repository = (allowed = true): ArticleSeoSuggestionRepository => ({
   consumeGeminiDailyQuota: async () => allowed,
 })
 
-const client = (response: unknown, bodyResponse: unknown = response): GeminiSeoClient => ({
+const client = (response: unknown, bodyResponse: unknown = response, contentResponse: unknown = response): GeminiSeoClient => ({
   suggest: async () => response,
   suggestBody: async () => bodyResponse,
+  suggestContent: async () => contentResponse,
 })
 
 describe('ArticleSeoSuggestionService', () => {
@@ -34,13 +35,13 @@ describe('ArticleSeoSuggestionService', () => {
 
   it('returns the Arabic internal daily-limit contract before invoking Gemini', async () => {
     let calls = 0
-    const service = new ArticleSeoSuggestionService(repository(false), { suggest: async () => { calls += 1; return {} }, suggestBody: async () => ({}) }, () => new Date('2026-11-27T12:00:00.000Z'))
+    const service = new ArticleSeoSuggestionService(repository(false), { suggest: async () => { calls += 1; return {} }, suggestBody: async () => ({}), suggestContent: async () => ({}) }, () => new Date('2026-11-27T12:00:00.000Z'))
     await expect(service.suggest('a0000000-0000-4000-8000-000000000001')).rejects.toMatchObject({ status: 429, code: 'GEMINI_DAILY_LIMIT_REACHED', details: { remainingRequests: 0, resetAt: '2026-11-28T00:00:00.000Z' } })
     expect(calls).toBe(0)
   })
 
   it('preserves the provider quota response contract without inventing a reset time', async () => {
-    const service = new ArticleSeoSuggestionService(repository(), { suggest: async () => { throw new ApiError(429, 'GEMINI_PROVIDER_QUOTA_EXCEEDED', 'تم تجاوز حد مزود Gemini مؤقتاً. يرجى المحاولة لاحقاً.', { retryAfterSeconds: 30 }) }, suggestBody: async () => ({}) })
+    const service = new ArticleSeoSuggestionService(repository(), { suggest: async () => { throw new ApiError(429, 'GEMINI_PROVIDER_QUOTA_EXCEEDED', 'تم تجاوز حد مزود Gemini مؤقتاً. يرجى المحاولة لاحقاً.', { retryAfterSeconds: 30 }) }, suggestBody: async () => ({}), suggestContent: async () => ({}) })
     await expect(service.suggest('a0000000-0000-4000-8000-000000000001')).rejects.toMatchObject({ status: 429, code: 'GEMINI_PROVIDER_QUOTA_EXCEEDED', details: { retryAfterSeconds: 30 } })
   })
 
@@ -51,7 +52,7 @@ describe('ArticleSeoSuggestionService', () => {
 
   it('does not call Gemini when the Article does not exist', async () => {
     let calls = 0
-    const service = new ArticleSeoSuggestionService(repository(), { suggest: async () => { calls += 1; return {} }, suggestBody: async () => ({}) })
+    const service = new ArticleSeoSuggestionService(repository(), { suggest: async () => { calls += 1; return {} }, suggestBody: async () => ({}), suggestContent: async () => ({}) })
     await expect(service.suggest('b0000000-0000-4000-8000-000000000001')).rejects.toMatchObject({ status: 404, code: 'CONTENT_NOT_FOUND' })
     expect(calls).toBe(0)
   })
@@ -78,9 +79,23 @@ describe('ArticleSeoSuggestionService', () => {
       findArticleSeoSource: async () => ({ ...article, bodyAr: Array.from({ length: 3 }, () => ({ type: 'paragraph', text: 'ا'.repeat(9_000) })) }),
       consumeGeminiDailyQuota: async () => { quotaCalls += 1; return true },
     }
-    const service = new ArticleSeoSuggestionService(oversizedRepository, { suggest: async () => ({}), suggestBody: async () => { clientCalls += 1; return {} } })
+    const service = new ArticleSeoSuggestionService(oversizedRepository, { suggest: async () => ({}), suggestBody: async () => { clientCalls += 1; return {} }, suggestContent: async () => ({}) })
     await expect(service.suggestBody('a0000000-0000-4000-8000-000000000001')).rejects.toMatchObject({ status: 413, code: 'BODY_SUGGESTION_SOURCE_TOO_LARGE' })
     expect(quotaCalls).toBe(0)
     expect(clientCalls).toBe(0)
+  })
+
+  it('returns one validated unified title, summary, and body suggestion without persisting', async () => {
+    const linkedArticle = { ...article, bodyAr: [{ type: 'paragraph', text: 'راجع https://example.edu/admissions للحصول على التفاصيل.' }] }
+    const linkedRepository: ArticleSeoSuggestionRepository = { ...repository(), findArticleSeoSource: async () => linkedArticle }
+    const expected = { titleAr: 'دليل الدراسة الجامعية', summaryAr: 'ملخص عربي واضح للدراسة الجامعية.', bodyAr: [{ type: 'heading2', text: 'متطلبات القبول' }, { type: 'paragraph', text: 'راجع https://example.edu/admissions للحصول على التفاصيل.' }] }
+    const service = new ArticleSeoSuggestionService(linkedRepository, client({}, {}, expected))
+    await expect(service.suggestContent('a0000000-0000-4000-8000-000000000001')).resolves.toEqual(expected)
+  })
+
+  it('rejects truncated or invalid unified suggestions without returning partial fields', async () => {
+    expect(() => parseGeminiContentResponse({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: '{"titleAr":"عنوان"' }] } }] }, 'gemini-3.5-flash-lite')).toThrowError(ApiError)
+    const service = new ArticleSeoSuggestionService(repository(), client({}, {}, { titleAr: '', summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }] }))
+    await expect(service.suggestContent('a0000000-0000-4000-8000-000000000001')).rejects.toMatchObject({ status: 502, code: 'SEO_SUGGESTION_INVALID_RESPONSE', details: { failureCategory: 'CONTENT_FIELD_VALIDATION', validationFields: ['titleAr'] } })
   })
 })

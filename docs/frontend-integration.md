@@ -92,7 +92,7 @@ For real authenticated browser testing, use the shared-site production domains o
 
 `ADMIN` and `SUPER_ADMIN` have the same Content Management and FAQ-management permissions. Audit-log review, existing Admin-account management, About Us editing, site-settings updates, analytics reporting, and permanent submission deletion are SUPER_ADMIN-only. There is no Admin creation or deletion endpoint.
 
-The local generated OpenAPI contains exactly 145 operations:
+The local generated OpenAPI contains exactly 146 operations:
 
 | Group | Operations | Access |
 | --- | ---: | --- |
@@ -308,6 +308,21 @@ await adminApi.patch(`/admin/articles/${articleId}`, { bodyAr: suggestion.bodyAr
 ```
 
 This endpoint sends only the existing Article Arabic title, summary, and `bodyAr` blocks to Gemini and never persists a suggestion. It shares the same durable project-wide UTC-day limit and `429` error contracts as SEO suggestions. A `413 BODY_SUGGESTION_SOURCE_TOO_LARGE` means the saved rich-text body cannot safely be sent. A `502 SEO_SUGGESTION_INVALID_RESPONSE` means Gemini returned incomplete/invalid structured content or omitted a source HTTP(S) link/media URL; keep the existing editor content unchanged and offer a manual retry. The response has only supported `ArticleRichTextBlock` values: `paragraph`, `heading2`, `heading3`, `bulleted-list`, `numbered-list`, or `quote`, each with non-empty `text`.
+
+### Request unified Article content suggestions
+
+```ts
+const { data } = await adminApi.post(`/admin/articles/${articleId}/content-suggestions`)
+const suggestion = data.data // { titleAr, summaryAr, bodyAr }
+// Preview all three values. Apply only the editor-approved values to local form state.
+await adminApi.patch(`/admin/articles/${articleId}`, {
+  titleAr: suggestion.titleAr,
+  summaryAr: suggestion.summaryAr,
+  bodyAr: suggestion.bodyAr,
+})
+```
+
+The endpoint makes one Gemini request and one shared daily-quota consumption for all three fields. It never persists a suggestion or alters status, slug, SEO metadata, or publication timestamps. `titleAr` is a required trimmed string up to 300 characters; `summaryAr` is a required trimmed string up to 20,000 characters; `bodyAr` is the same non-empty array of supported rich-text blocks used by Article PATCH. On `413 CONTENT_SUGGESTION_SOURCE_TOO_LARGE`, `502 SEO_SUGGESTION_INVALID_RESPONSE`, `503`, `504`, or either documented `429`, keep all current form values and offer retry/manual editing.
 
 ### Optional top-level manual ordering
 
@@ -968,7 +983,7 @@ Admins use `GET`/`POST`/`PATCH .../order` at `/admin/countries/{countryId}/study
 
 The repository includes:
 
-- `docs/postman/tareeq-api.postman_collection.json` — all 145 operations.
+- `docs/postman/tareeq-api.postman_collection.json` — all 146 operations.
 - `docs/postman/tareeq-api.read-only-smoke.postman_collection.json` — Health plus five safe public list requests.
 - Local and Vercel Postman environments. The Vercel environment uses the production custom API and Admin origins.
 
