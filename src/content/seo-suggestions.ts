@@ -118,6 +118,17 @@ export const parseGeminiContentResponse = (response: GeminiResponse | null, mode
   return validated.data
 }
 
+export const buildContentSuggestionPrompt = (source: z.infer<typeof articleContentSuggestionSchema>) => [
+  'حسن عنوان المقال وملخصه ونصه العربي معاً لمحركات البحث والوضوح والعناوين والتنظيم، واعتمد حصراً على الحقائق الموجودة في المصدر.',
+  'أعد JSON فقط بالشكل {"titleAr":"...","summaryAr":"...","bodyAr":[{"type":"paragraph|heading2|heading3|bulleted-list|numbered-list|quote","text":"..."}]}.',
+  'أعد صياغة الفقرات العامية أو الضعيفة إلى عربية فصحى طبيعية ومهنية. صحح الأخطاء الإملائية والنحوية وعلامات الترقيم والأحرف العرضية، وحسن وضوح الجمل وتدفقها وبنيتها.',
+  'حسن الكلمات المفتاحية ذات الصلة بصورة طبيعية من دون حشو، وأضف عناوين وتنظيماً مفيدين عند الحاجة. حافظ على الفقرات المكتوبة جيداً عندما لا تكون بحاجة إلى تحسين.',
+  'الحفاظ على المعنى الواقعي لا يعني نسخ الصياغة الأصلية حرفياً. لا تضف حقائق أو توسعاً غير ضروري أو ادعاءات مبالغاً فيها أو ضمانات غير مدعومة.',
+  'يجب أن تبقى الحقول الثلاثة متسقة. حافظ حرفياً على جميع الروابط وعناوين الصور أو الوسائط، ولا تضف أو تحذف أو تغير بنية أي رابط أو وسم أو محتوى وسائط.',
+  'لا ترجع نصاً جزئياً. استخدم أنواع المحرر المدعومة فقط، وكل كتلة يجب أن تحتوي نصاً غير فارغ.',
+  `المصدر المنظم: ${JSON.stringify(source)}`,
+].join('\n')
+
 export class PrismaArticleSeoSuggestionRepository implements ArticleSeoSuggestionRepository {
   async findArticleSeoSource(id: string) {
     return getPrisma().article.findUnique({ where: { id }, select: { titleAr: true, summaryAr: true, bodyAr: true } })
@@ -191,13 +202,7 @@ export class GeminiApiSeoClient implements GeminiSeoClient {
   }
 
   async suggestContent(source: z.infer<typeof articleContentSuggestionSchema>) {
-    return parseGeminiContentResponse(await this.generate([
-      'حسن عنوان المقال وملخصه ونصه العربي معاً لمحركات البحث والوضوح والعناوين والتنظيم، واعتمد حصراً على الحقائق الموجودة في المصدر.',
-      'أعد JSON فقط بالشكل {"titleAr":"...","summaryAr":"...","bodyAr":[{"type":"paragraph|heading2|heading3|bulleted-list|numbered-list|quote","text":"..."}]}.',
-      'يجب أن تبقى الحقول الثلاثة متسقة. لا تضف حقائق أو روابط أو وسائط جديدة. حافظ حرفياً على جميع الروابط وعناوين الصور أو الوسائط، ولا تحذف أو تغير بنية أي رابط أو وسم أو محتوى وسائط.',
-      'لا ترجع نصاً جزئياً. استخدم أنواع المحرر المدعومة فقط، وكل كتلة يجب أن تحتوي نصاً غير فارغ.',
-      `المصدر المنظم: ${JSON.stringify(source)}`,
-    ].join('\n'), {
+    return parseGeminiContentResponse(await this.generate(buildContentSuggestionPrompt(source), {
       responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: BODY_SUGGESTION_MAX_OUTPUT_TOKENS,
       responseSchema: {
         type: 'OBJECT', properties: {

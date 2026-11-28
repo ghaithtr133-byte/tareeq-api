@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ApiError } from '../src/shared/http.js'
-import { ArticleSeoSuggestionService, parseGeminiBodyResponse, parseGeminiContentResponse, parseGeminiSeoResponse, type ArticleSeoSuggestionRepository, type GeminiSeoClient } from '../src/content/seo-suggestions.js'
+import { ArticleSeoSuggestionService, buildContentSuggestionPrompt, parseGeminiBodyResponse, parseGeminiContentResponse, parseGeminiSeoResponse, type ArticleSeoSuggestionRepository, type GeminiSeoClient } from '../src/content/seo-suggestions.js'
 
 const article = { titleAr: 'دليل الدراسة', summaryAr: 'ملخص الدراسة الجامعية', bodyAr: [{ type: 'paragraph', text: 'محتوى عربي صالح للاقتراح.' }] }
 
@@ -86,11 +86,21 @@ describe('ArticleSeoSuggestionService', () => {
   })
 
   it('returns one validated unified title, summary, and body suggestion without persisting', async () => {
-    const linkedArticle = { ...article, bodyAr: [{ type: 'paragraph', text: 'راجع https://example.edu/admissions للحصول على التفاصيل.' }] }
+    const linkedArticle = { ...article, bodyAr: [{ type: 'paragraph', text: 'اول شي لازم تدور عالمنح اللي بتناسب دراستك وتشوف شو بدهم منك. راجع https://example.edu/admissions' }] }
     const linkedRepository: ArticleSeoSuggestionRepository = { ...repository(), findArticleSeoSource: async () => linkedArticle }
-    const expected = { titleAr: 'دليل الدراسة الجامعية', summaryAr: 'ملخص عربي واضح للدراسة الجامعية.', bodyAr: [{ type: 'heading2', text: 'متطلبات القبول' }, { type: 'paragraph', text: 'راجع https://example.edu/admissions للحصول على التفاصيل.' }] }
+    const expected = { titleAr: 'دليل الدراسة الجامعية', summaryAr: 'ملخص عربي واضح للدراسة الجامعية.', bodyAr: [{ type: 'heading2', text: 'متطلبات القبول' }, { type: 'paragraph', text: 'ابدأ بالبحث عن المنح الدراسية التي تتناسب مع مجال دراستك، واطّلع على شروط القبول ومتطلبات التقديم. راجع https://example.edu/admissions' }] }
     const service = new ArticleSeoSuggestionService(linkedRepository, client({}, {}, expected))
     await expect(service.suggestContent('a0000000-0000-4000-8000-000000000001')).resolves.toEqual(expected)
+    expect(expected.bodyAr[1]?.text).not.toBe(linkedArticle.bodyAr[0]?.text)
+  })
+
+  it('instructs Gemini to rewrite weak wording while preserving facts and references, not wording verbatim', () => {
+    const prompt = buildContentSuggestionPrompt({ titleAr: 'عنوان', summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'اول شي لازم تدور عالمنح.' }] })
+    expect(prompt).toContain('عربية فصحى طبيعية ومهنية')
+    expect(prompt).toContain('الأخطاء الإملائية والنحوية وعلامات الترقيم')
+    expect(prompt).toContain('دون حشو')
+    expect(prompt).toContain('لا يعني نسخ الصياغة الأصلية حرفياً')
+    expect(prompt).toContain('حافظ حرفياً على جميع الروابط')
   })
 
   it('rejects truncated or invalid unified suggestions without returning partial fields', async () => {
