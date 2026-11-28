@@ -142,7 +142,7 @@ const adminEntityExamples: Record<ContentResource, Record<string, unknown>> = {
       imageUrl: null, country: { id: exampleCountryId, slug: 'germany', nameAr: 'ألمانيا' },
       effectiveApplicationStatus: 'OPEN',
     }],
-    featured: true, featuredAt: '2026-10-20T12:00:00.000Z', seoTitleAr: null, seoDescriptionAr: null,
+    featured: true, featuredAt: '2026-10-20T12:00:00.000Z', seoTitleAr: 'دليل الدراسة', seoDescriptionAr: 'ملخص المقال',
     country: { id: exampleCountryId, slug: 'germany', nameAr: 'ألمانيا', countryCode: 'DE' },
     ...exampleDates,
   },
@@ -308,7 +308,7 @@ const registerDocumentation = (
     tags: [names.adminTag],
     summary: `Create ${names.article} ${names.singular}`,
     description: resource === 'articles'
-      ? 'ADMIN or SUPER_ADMIN only. New Articles accept an ordered, duplicate-free scholarshipIds array. If both fields are supplied, legacy scholarshipId must equal the first array item. New records default to DRAFT.'
+      ? 'ADMIN or SUPER_ADMIN only. New Articles accept an ordered, duplicate-free scholarshipIds array. If both fields are supplied, legacy scholarshipId must equal the first array item. New records default to DRAFT. When seoTitleAr or seoDescriptionAr is omitted, the Backend deterministically derives it from titleAr or summaryAr; valid explicit metadata is preserved.'
       : resource === 'universities' || resource === 'scholarships'
         ? 'ADMIN or SUPER_ADMIN only. New records default to DRAFT unless a valid PUBLISHED state is explicitly requested. A non-empty Arabic summaryAr is required when creating a PUBLISHED record; it remains optional for DRAFT records.'
       : 'ADMIN or SUPER_ADMIN only. New records default to DRAFT unless a valid PUBLISHED state is explicitly requested.',
@@ -329,7 +329,7 @@ const registerDocumentation = (
     tags: [names.adminTag],
     summary: `Update ${names.article} ${names.singular}`,
     description: resource === 'articles'
-      ? 'ADMIN or SUPER_ADMIN only. Every omitted field, including status, preserves its persisted value. Omitted scholarship association fields preserve links; scholarshipIds replaces them in order, [] clears them, and legacy scholarshipId alone maps to zero or one link. Supports explicit publication transitions while preserving first publication time and published slugs.'
+      ? 'ADMIN or SUPER_ADMIN only. Every omitted field, including status, preserves its persisted value. Omitted scholarship association fields preserve links; scholarshipIds replaces them in order, [] clears them, and legacy scholarshipId alone maps to zero or one link. Missing SEO metadata is generated from Article titleAr/summaryAr; deterministically derived matching metadata is refreshed when its source changes, while explicit or nonmatching metadata is preserved. A slug may change only before first publication; any Article with a persisted first-publication timestamp rejects a different slug, even when currently DRAFT or ARCHIVED.'
       : resource === 'universities' || resource === 'scholarships'
         ? 'ADMIN or SUPER_ADMIN only. Every omitted field, including status, preserves its persisted value. Supports explicit publication transitions; the first publication timestamp and any previously published slug are preserved. Moving a DRAFT or ARCHIVED record to PUBLISHED requires a non-empty Arabic summaryAr. Existing PUBLISHED legacy records without one remain editable until a later publication transition.'
       : 'ADMIN or SUPER_ADMIN only. Every omitted field, including status, preserves its persisted value. Supports explicit publication transitions; the first publication timestamp and any previously published slug are preserved.',

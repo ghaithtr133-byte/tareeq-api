@@ -23,6 +23,38 @@ const labels: Record<ContentResource, string> = {
 }
 
 const HARD_DELETE_CHALLENGE_TTL_MS = 5 * 60 * 1000
+const AUTO_SEO_TITLE_LIMIT = 120
+const AUTO_SEO_DESCRIPTION_LIMIT = 320
+
+const cleanSeoText = (value: string) => value
+  .replace(/<[^>]*>/g, ' ')
+  .replace(/&(nbsp|amp|lt|gt|quot|#39);/gi, (_match, entity: string) => ({
+    nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'",
+  })[entity.toLowerCase()] ?? ' ')
+  .normalize('NFC')
+  .replace(/\s+/g, ' ')
+  .trim()
+
+const conciseSeoText = (value: string, limit: number) => {
+  const cleaned = cleanSeoText(value)
+  if (cleaned.length <= limit) return cleaned
+  let candidate = ''
+  for (const character of cleaned) {
+    if ((candidate + character).length > limit) break
+    candidate += character
+  }
+  candidate = candidate.trim()
+  const lastSpace = candidate.lastIndexOf(' ')
+  return (lastSpace >= Math.max(1, candidate.length - 40) ? candidate.slice(0, lastSpace) : candidate).trim()
+}
+
+const automaticArticleSeoTitle = (titleAr: unknown) => typeof titleAr === 'string'
+  ? conciseSeoText(titleAr, AUTO_SEO_TITLE_LIMIT)
+  : ''
+
+const automaticArticleSeoDescription = (summaryAr: unknown) => typeof summaryAr === 'string'
+  ? conciseSeoText(summaryAr, AUTO_SEO_DESCRIPTION_LIMIT)
+  : ''
 
 const relationError = (field: string, message: string) =>
   new ApiError(400, 'RELATIONSHIP_INVALID', 'A related content selection is invalid.', {
@@ -288,6 +320,7 @@ export class ContentService {
       featuredAt: input.featured ? now : null,
       publishedAt: status === 'PUBLISHED' ? now : null,
     }
+    this.applyAutomaticArticleSeoOnCreate(resource, data)
     this.normalizeDates(data)
     await this.validateWrite(resource, data, status === 'PUBLISHED')
     await this.ensureUniqueSlug(resource, String(data.slug))
@@ -347,7 +380,8 @@ export class ContentService {
       await this.ensureUniqueSlug(resource, input.slug, id)
     }
 
-    const data = { ...input } as ContentWriteData
+    const data = { ...input, __expectedUpdatedAt: current.updatedAt } as ContentWriteData
+    this.applyAutomaticArticleSeoOnUpdate(resource, current, next, data)
     this.normalizeDates(data)
     if (input.featured === true && current.featured === false) {
       data.featuredAt = this.now()
@@ -385,6 +419,42 @@ export class ContentService {
   private normalizeDates(data: ContentWriteData) {
     if (typeof data.verifiedDeadline === 'string') {
       data.verifiedDeadline = new Date(data.verifiedDeadline)
+    }
+  }
+
+  private applyAutomaticArticleSeoOnCreate(resource: ContentResource, data: ContentWriteData) {
+    if (resource !== 'articles') return
+    if (data.seoTitleAr === undefined) {
+      const value = automaticArticleSeoTitle(data.titleAr)
+      if (value) data.seoTitleAr = value
+    }
+    if (data.seoDescriptionAr === undefined) {
+      const value = automaticArticleSeoDescription(data.summaryAr)
+      if (value) data.seoDescriptionAr = value
+    }
+  }
+
+  private applyAutomaticArticleSeoOnUpdate(
+    resource: ContentResource,
+    current: ContentEntity,
+    next: ContentWriteData,
+    data: ContentWriteData,
+  ) {
+    if (resource !== 'articles') return
+    const previousTitle = automaticArticleSeoTitle(current.titleAr)
+    const previousDescription = automaticArticleSeoDescription(current.summaryAr)
+    const nextTitle = automaticArticleSeoTitle(next.titleAr)
+    const nextDescription = automaticArticleSeoDescription(next.summaryAr)
+
+    if (data.seoTitleAr === undefined && nextTitle) {
+      if (current.seoTitleAr == null || (data.titleAr !== undefined && current.seoTitleAr === previousTitle)) {
+        data.seoTitleAr = nextTitle
+      }
+    }
+    if (data.seoDescriptionAr === undefined && nextDescription) {
+      if (current.seoDescriptionAr == null || (data.summaryAr !== undefined && current.seoDescriptionAr === previousDescription)) {
+        data.seoDescriptionAr = nextDescription
+      }
     }
   }
 

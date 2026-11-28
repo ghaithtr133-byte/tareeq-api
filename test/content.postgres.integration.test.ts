@@ -143,6 +143,60 @@ describe.runIf(shouldRun)('content PostgreSQL integration', () => {
     expect(await repository.findBySlug('services', draftService.slug, true)).not.toBeNull()
   }, remoteContentScenarioTimeoutMs)
 
+  it('atomically derives Article SEO and prevents a stale concurrent slug update after first publication', async () => {
+    const article = track('articles', await service.create('articles', {
+      titleAr: 'دليل <em>المنح</em> الدراسية', slug: slug('seo-slug-lifecycle'),
+      summaryAr: 'ملخص <strong>عربي</strong> منظم للمنح الدراسية.',
+      bodyAr: [{ type: 'paragraph', text: 'نص المقال.' }], status: 'DRAFT',
+    }, actorAdminId))
+    expect(article).toMatchObject({ seoTitleAr: 'دليل المنح الدراسية', seoDescriptionAr: 'ملخص عربي منظم للمنح الدراسية.', publishedAt: null })
+    const staleUpdatedAt = article.updatedAt
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    await service.update('articles', article.id, { titleAr: 'دليل منح دراسية محدث' }, actorAdminId)
+    await expect(repository.update('articles', article.id, { seoTitleAr: 'عنوان قديم', __expectedUpdatedAt: staleUpdatedAt }, {
+      actorAdminId, action: 'content.article.updated', resourceType: 'ARTICLE', metadata: { changedFields: ['seoTitleAr'] },
+    })).rejects.toMatchObject({ status: 409, code: 'CONTENT_UPDATE_CONFLICT' })
+    await expect(service.getAdmin('articles', article.id)).resolves.toMatchObject({ seoTitleAr: 'دليل منح دراسية محدث' })
+
+    let releasePublication!: () => void
+    const publicationDone = new Promise<void>((resolve) => { releasePublication = resolve })
+    let markSlugSnapshotReached!: () => void
+    const slugSnapshotReached = new Promise<void>((resolve) => { markSlugSnapshotReached = resolve })
+    const originalUpdate = repository.update.bind(repository)
+    repository.update = async (resource, id, data, audit) => {
+      if (resource === 'articles' && id === article.id && data.slug === slug('racing-slug')) {
+        markSlugSnapshotReached()
+        await publicationDone
+      }
+      const result = await originalUpdate(resource, id, data, audit)
+      if (resource === 'articles' && id === article.id && data.status === 'PUBLISHED') releasePublication()
+      return result
+    }
+
+    try {
+      const staleSlugChange = service.update('articles', article.id, { slug: slug('racing-slug') }, actorAdminId)
+      await slugSnapshotReached
+      await expect(service.update('articles', article.id, { status: 'PUBLISHED' }, actorAdminId)).resolves.toMatchObject({ status: 'PUBLISHED' })
+      await expect(staleSlugChange).rejects.toMatchObject({ status: 409, code: 'PUBLISHED_SLUG_IMMUTABLE' })
+    } finally {
+      repository.update = originalUpdate
+    }
+
+    const published = await service.getAdmin('articles', article.id)
+    expect(published).toMatchObject({ slug: article.slug, status: 'PUBLISHED', publishedAt: expect.any(Date), seoTitleAr: 'دليل منح دراسية محدث', seoDescriptionAr: 'ملخص عربي منظم للمنح الدراسية.' })
+    const firstPublishedAt = published.publishedAt
+    await service.update('articles', article.id, { status: 'DRAFT' }, actorAdminId)
+    await service.update('articles', article.id, { status: 'ARCHIVED' }, actorAdminId)
+    const archived = await service.getAdmin('articles', article.id)
+    expect(archived).toMatchObject({ status: 'ARCHIVED', publishedAt: firstPublishedAt, slug: article.slug })
+    await expect(service.update('articles', article.id, { slug: slug('archived-slug') }, actorAdminId)).rejects.toMatchObject({ status: 409, code: 'PUBLISHED_SLUG_IMMUTABLE' })
+
+    const draft = track('articles', await service.create('articles', {
+      titleAr: 'مقال مسودة', slug: slug('draft-slug'), summaryAr: 'ملخص المسودة', bodyAr: [{ type: 'paragraph', text: 'نص' }], status: 'DRAFT',
+    }, actorAdminId))
+    await expect(service.update('articles', draft.id, { slug: slug('draft-slug-renamed') }, actorAdminId)).resolves.toMatchObject({ slug: slug('draft-slug-renamed') })
+  }, remoteContentScenarioTimeoutMs)
+
   it('rejects real foreign-key and cross-country relationship violations', async () => {
     await expect(repository.create('universities', {
       nameAr: 'جامعة غير صالحة', officialName: 'Invalid University', slug: slug('invalid-university'),

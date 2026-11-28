@@ -550,7 +550,7 @@ export const contentErrorResponses = {
     }),
   },
   409: {
-    description: 'The slug conflicts with an existing record or a published slug is immutable.',
+    description: 'The slug conflicts with an existing record, a published slug is immutable, or a stale concurrent Article update was rejected with `CONTENT_UPDATE_CONFLICT`; refresh and retry the latter.',
     content: errorContent({
       success: false,
       error: {

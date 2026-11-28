@@ -73,6 +73,11 @@ const asArticle = (value: unknown) => {
 }
 const asResourceEntity = (resource: ContentResource, value: unknown) => resource === 'articles' ? asArticle(value) : asEntity(value)
 const skipFor = (query: ContentListQuery) => (query.page - 1) * query.limit
+const articleMutationLockId = (id: string) => {
+  let hash = 0
+  for (const character of `article:${id}`) hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619)
+  return 8_100_000 + (hash >>> 0) % 1_000_000
+}
 
 const universityDirectoryWhere = (
   filters: UniversityDirectoryFilters,
@@ -888,7 +893,16 @@ export class PrismaContentRepository implements ContentRepository {
               return transaction.service.update({ where: { id }, data: fields as unknown as Prisma.ServiceUncheckedUpdateInput, include: { detailItems: { orderBy: [{ kind: 'asc' }, { displayOrder: 'asc' }, { id: 'asc' }] } } })
             }
             case 'articles': {
-              const { scholarshipIds, ...fields } = data
+              await acquireTransactionAdvisoryLock(transaction, articleMutationLockId(id))
+              const { scholarshipIds, __expectedUpdatedAt, ...fields } = data
+              const current = await transaction.article.findUnique({ where: { id }, select: { slug: true, publishedAt: true, updatedAt: true } })
+              if (!current) throw new ApiError(404, 'CONTENT_NOT_FOUND', 'Article not found.')
+              if (typeof fields.slug === 'string' && current.publishedAt && current.slug !== fields.slug) {
+                throw new ApiError(409, 'PUBLISHED_SLUG_IMMUTABLE', 'A previously published slug cannot be changed.', { fields: { slug: ['Keep the existing public slug.'] } })
+              }
+              if (__expectedUpdatedAt instanceof Date && current.updatedAt.getTime() !== __expectedUpdatedAt.getTime()) {
+                throw new ApiError(409, 'CONTENT_UPDATE_CONFLICT', 'The Article changed before this update could be saved.', { fields: { _request: ['Refresh the Article and retry your changes.'] } })
+              }
               const replacesAssociations = Array.isArray(scholarshipIds)
               const ids = replacesAssociations ? scholarshipIds as string[] : []
               return transaction.article.update({

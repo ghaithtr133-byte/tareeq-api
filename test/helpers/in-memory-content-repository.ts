@@ -21,6 +21,7 @@ import {
 import { InMemoryAuditRepository } from './in-memory-audit-repository.js'
 import type { InMemoryUniversityDirectoryRepository } from './in-memory-university-directory-repository.js'
 import type { UniversityDirectoryFilters } from '../../src/university-directory/types.js'
+import { ApiError } from '../../src/shared/http.js'
 
 const textIncludes = (value: unknown, search: string) =>
   typeof value === 'string' && value.toLocaleLowerCase().includes(search.toLocaleLowerCase())
@@ -367,7 +368,11 @@ export class InMemoryContentRepository implements ContentRepository {
     const index = records.findIndex((record) => record.id === id)
     const current = records[index]
     if (!current) throw new Error('Missing in-memory fixture.')
-    const updated = { ...current, ...data, updatedAt: new Date() } as ContentEntity
+    const { __expectedUpdatedAt, ...fields } = data
+    if (resource === 'articles' && __expectedUpdatedAt instanceof Date && current.updatedAt.getTime() !== __expectedUpdatedAt.getTime()) {
+      throw new ApiError(409, 'CONTENT_UPDATE_CONFLICT', 'The Article changed before this update could be saved.', { fields: { _request: ['Refresh the Article and retry your changes.'] } })
+    }
+    const updated = { ...current, ...fields, updatedAt: new Date() } as ContentEntity
     await this.audit.append(audit, id)
     records[index] = updated
     return resource === 'articles' ? this.articleDetails(updated, false) : updated

@@ -41,6 +41,14 @@ POST/PATCH /admin/articles[/ {id}]
 
 For unsaved creation or editing, use `POST /api/v1/admin/articles/content-suggestions` or `POST /api/v1/admin/articles/seo-suggestions` with exactly `{ titleAr, summaryAr, bodyAr }`; no ID, slug, status, relationship, image, or persisted Article is required. The request fields are all required: title is 1–300 trimmed characters, summary is 1–20,000 trimmed characters, and body is 1–500 supported rich-text blocks with non-empty text. Both endpoints are independent and consume one shared Gemini quota unit each. Always submit the latest form state: after accepting a content suggestion locally, include those accepted values in the next SEO request. Neither endpoint creates or updates an Article.
 
+### Final Article SEO and slug lifecycle
+
+The Admin UI may omit `seoTitleAr` and `seoDescriptionAr` on ordinary Article CREATE and PATCH. On CREATE, the Backend derives omitted values deterministically from the final `titleAr` and `summaryAr`, stripping markup, normalizing whitespace, and applying the existing 120/320-character limits. Explicit valid SEO values from older clients are preserved. On PATCH, missing SEO is filled when absent; metadata matching the deterministic current source is refreshed when that source changes, while explicit/nonmatching values remain untouched. Without a provenance field, a manually supplied value identical to the deterministic value is indistinguishable from generated metadata.
+
+Articles receive a client-provided slug only on creation. A different slug is accepted while never published; after the first persisted `publishedAt`, any different slug is rejected with `409 PUBLISHED_SLUG_IMMUTABLE`, including when currently DRAFT/ARCHIVED or submitted with a status transition. Supplying the same slug remains valid. Legacy rows with no persisted first-publication timestamp cannot be proven previously published and remain the only historical limitation.
+
+Concurrent Article saves are serialized per Article. If an older editor snapshot reaches the Backend after a newer save, it receives `409 CONTENT_UPDATE_CONFLICT`; refresh the Article and reapply the intended changes rather than retrying stale values.
+
 English translation fields are optional unless explicitly noted. Omit an optional translation to preserve it on PATCH; send `null` only where the OpenAPI schema permits clearing it.
 
 | Resource | Core required identity/editorial fields | Publication gate |
