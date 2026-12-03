@@ -282,7 +282,11 @@ const created = await adminApi.post('/admin/countries', {
 
 const id = created.data.data.id
 await adminApi.patch(`/admin/countries/${id}`, { featured: true })
-await adminApi.patch(`/admin/countries/${id}`, { status: 'PUBLISHED' })
+await adminApi.patch(`/admin/countries/${id}`, {
+  imageUrl: 'https://cdn.example.invalid/countries/example-destination.webp',
+  imageAltAr: 'صورة توضيحية للوجهة التجريبية',
+  status: 'PUBLISHED',
+})
 ```
 
 Admin detail and update routes use UUIDs, while public detail routes use slugs. The first publication sets `publishedAt`; later unpublish/archive transitions preserve it. Published slugs are immutable.

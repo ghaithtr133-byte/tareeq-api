@@ -286,7 +286,7 @@
                 }
               ]
             },
-            "description": "Public collection. Returns PUBLISHED records only with validated pagination and documented filters. Omitted sorting is createdAt DESC then ID; featured=true without an explicit sort uses featuredAt DESC (NULL legacy timestamps last), then createdAt DESC and ID. Country and Service retain manual as an explicit legacy optional sort only; it is never the default. excludeIds is applied before sorting and pagination.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published countries.\n400: Validation, publication prerequisite, or relationship error."
+            "description": "ADMIN or SUPER_ADMIN only. New records default to DRAFT unless a valid PUBLISHED state is explicitly requested. imageUrl and meaningful imageAltAr remain optional for DRAFT Countries but both are required when creating a PUBLISHED Country.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published countries.\n400: Validation, publication prerequisite, or relationship error."
           },
           "response": [
             {
@@ -349,7 +349,7 @@
                     }
                   ]
                 },
-                "description": "Public collection. Returns PUBLISHED records only with validated pagination and documented filters. Omitted sorting is createdAt DESC then ID; featured=true without an explicit sort uses featuredAt DESC (NULL legacy timestamps last), then createdAt DESC and ID. Country and Service retain manual as an explicit legacy optional sort only; it is never the default. excludeIds is applied before sorting and pagination.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published countries.\n400: Validation, publication prerequisite, or relationship error."
+                "description": "ADMIN or SUPER_ADMIN only. New records default to DRAFT unless a valid PUBLISHED state is explicitly requested. imageUrl and meaningful imageAltAr remain optional for DRAFT Countries but both are required when creating a PUBLISHED Country.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published countries.\n400: Validation, publication prerequisite, or relationship error."
               },
               "status": "OK",
               "code": 200,
@@ -423,7 +423,7 @@
                     }
                   ]
                 },
-                "description": "Public collection. Returns PUBLISHED records only with validated pagination and documented filters. Omitted sorting is createdAt DESC then ID; featured=true without an explicit sort uses featuredAt DESC (NULL legacy timestamps last), then createdAt DESC and ID. Country and Service retain manual as an explicit legacy optional sort only; it is never the default. excludeIds is applied before sorting and pagination.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published countries.\n400: Validation, publication prerequisite, or relationship error."
+                "description": "ADMIN or SUPER_ADMIN only. New records default to DRAFT unless a valid PUBLISHED state is explicitly requested. imageUrl and meaningful imageAltAr remain optional for DRAFT Countries but both are required when creating a PUBLISHED Country.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published countries.\n400: Validation, publication prerequisite, or relationship error."
               },
               "status": "Bad Request",
               "code": 400,

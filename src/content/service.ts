@@ -495,8 +495,11 @@ export class ContentService {
       )
     }
     if (resource === 'countries' && enteringPublication && (!data.imageUrl || !data.imageAltAr)) {
+      const fields: Record<string, string[]> = {}
+      if (!data.imageUrl) fields.imageUrl = ['A hero image is required before publication.']
+      if (!data.imageAltAr) fields.imageAltAr = ['Meaningful Arabic alternative text is required before publication.']
       throw new ApiError(400, 'PUBLICATION_REQUIREMENTS_NOT_MET', 'The Country cannot be published without a hero image and Arabic alternative text.', {
-        fields: { imageUrl: ['A hero image is required before publication.'], imageAltAr: ['Meaningful Arabic alternative text is required before publication.'] },
+        fields,
       })
     }
 
