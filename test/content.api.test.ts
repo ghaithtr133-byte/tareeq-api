@@ -435,31 +435,30 @@ describe('content management APIs', () => {
     await expect(archived.json()).resolves.toMatchObject({ data: { pagination: { total: 1 } } })
   })
 
-  it('requires only missing Country publication image fields and uses stored draft fields on publication', async () => {
+  it('requires at least one Country publication image field and uses stored draft fields on publication', async () => {
     const base = { nameAr: 'بلد نشر', introductionAr: 'مقدمة', detailsAr: 'تفاصيل' }
     const draftWithoutImages = await adminRequest('/api/v1/admin/countries', 'POST', { ...base, slug: 'country-draft-without-images', status: 'DRAFT' })
     expect(draftWithoutImages.status).toBe(201)
 
+    const neither = await adminRequest('/api/v1/admin/countries', 'POST', { ...base, slug: 'country-published-without-images', status: 'PUBLISHED' })
+    expect(neither.status).toBe(400)
+    const neitherBody = await neither.json() as { error: { code: string; message: string; details: { fields: Record<string, string[]> } } }
+    expect(neitherBody.error.code).toBe('PUBLICATION_REQUIREMENTS_NOT_MET')
+    expect(neitherBody.error.message).toContain('at least')
+    expect(Object.keys(neitherBody.error.details.fields)).toEqual(['_request'])
+
     const cases = [
-      { slug: 'country-published-without-images', fields: ['imageUrl', 'imageAltAr'] },
-      { slug: 'country-published-without-alt', imageUrl: 'https://example.invalid/country.webp', fields: ['imageAltAr'] },
-      { slug: 'country-published-without-image', imageAltAr: 'وصف عربي للصورة', fields: ['imageUrl'] },
+      { slug: 'country-published-image-only', imageUrl: 'https://example.invalid/country.webp' },
+      { slug: 'country-published-alt-only', imageAltAr: 'وصف عربي للصورة' },
+      { slug: 'country-published-with-both', imageUrl: 'https://example.invalid/country.webp', imageAltAr: 'وصف عربي للصورة' },
     ] as const
-    for (const { slug, fields, ...input } of cases) {
-      const response = await adminRequest('/api/v1/admin/countries', 'POST', { ...base, slug, ...input, status: 'PUBLISHED' })
-      expect(response.status).toBe(400)
-      const body = await response.json() as { error: { code: string; details: { fields: Record<string, string[]> } } }
-      expect(body.error.code).toBe('PUBLICATION_REQUIREMENTS_NOT_MET')
-      expect(Object.keys(body.error.details.fields).sort()).toEqual([...fields].sort())
+    for (const input of cases) {
+      const response = await adminRequest('/api/v1/admin/countries', 'POST', { ...base, ...input, status: 'PUBLISHED' })
+      expect(response.status).toBe(201)
     }
 
-    const directPublished = await adminRequest('/api/v1/admin/countries', 'POST', {
-      ...base, slug: 'country-published-with-images', imageUrl: 'https://example.invalid/country.webp', imageAltAr: 'وصف عربي للصورة', status: 'PUBLISHED',
-    })
-    expect(directPublished.status).toBe(201)
-
     const storedDraft = await adminRequest('/api/v1/admin/countries', 'POST', {
-      ...base, slug: 'country-draft-stored-images', imageUrl: 'https://example.invalid/stored-country.webp', imageAltAr: 'وصف عربي محفوظ', status: 'DRAFT',
+      ...base, slug: 'country-draft-stored-alt', imageAltAr: 'وصف عربي محفوظ', status: 'DRAFT',
     })
     expect(storedDraft.status).toBe(201)
     const storedDraftId = (await storedDraft.json() as { data: { id: string } }).data.id

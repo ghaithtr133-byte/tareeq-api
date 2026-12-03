@@ -289,6 +289,8 @@ await adminApi.patch(`/admin/countries/${id}`, {
 })
 ```
 
+A Country entering `PUBLISHED` must have at least one of `imageUrl` or `imageAltAr` in the final merged record. Both remain optional in `DRAFT`; neither field is individually required for publication. Supplied values must still pass their respective schema validation.
+
 Admin detail and update routes use UUIDs, while public detail routes use slugs. The first publication sets `publishedAt`; later unpublish/archive transitions preserve it. Published slugs are immutable.
 
 ### Final Article SEO suggestions

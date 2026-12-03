@@ -494,12 +494,11 @@ export class ContentService {
         { fields: { summaryAr: ['A non-empty Arabic summary is required before publication.'] } },
       )
     }
-    if (resource === 'countries' && enteringPublication && (!data.imageUrl || !data.imageAltAr)) {
-      const fields: Record<string, string[]> = {}
-      if (!data.imageUrl) fields.imageUrl = ['A hero image is required before publication.']
-      if (!data.imageAltAr) fields.imageAltAr = ['Meaningful Arabic alternative text is required before publication.']
-      throw new ApiError(400, 'PUBLICATION_REQUIREMENTS_NOT_MET', 'The Country cannot be published without a hero image and Arabic alternative text.', {
-        fields,
+    if (resource === 'countries' && enteringPublication && !data.imageUrl && !data.imageAltAr) {
+      throw new ApiError(400, 'PUBLICATION_REQUIREMENTS_NOT_MET', 'The Country cannot be published without at least a hero image or Arabic alternative text.', {
+        fields: {
+          _request: ['Provide at least imageUrl or imageAltAr before publication.'],
+        },
       })
     }
 

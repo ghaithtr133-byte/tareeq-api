@@ -51,7 +51,7 @@ English translation fields are optional unless explicitly noted. Omit an optiona
 
 | Resource | Core required identity/editorial fields | Publication gate |
 | --- | --- | --- |
-| Country | `nameAr`, `slug`, `introductionAr`, `detailsAr` | `imageUrl` and meaningful `imageAltAr` are optional in DRAFT but both required when entering `PUBLISHED`. PATCH evaluates the merged record; missing fields are returned individually as `details.fields.imageUrl` and/or `details.fields.imageAltAr`. |
+| Country | `nameAr`, `slug`, `introductionAr`, `detailsAr` | `imageUrl` and `imageAltAr` are optional in DRAFT. Entering `PUBLISHED` requires at least one in the final merged record; when both are absent, the API returns `PUBLICATION_REQUIREMENTS_NOT_MET`. Each supplied field retains its own format validation. |
 | University | `nameAr`, `officialName`, `slug`, `countryId`, `cityAr`, `overviewAr` | Entering `PUBLISHED` requires non-empty `summaryAr`. `officialName` remains required. |
 | Scholarship | `titleAr`, `slug`, `studyLevel`, `fundingType`, `requirementsAr`, `descriptionAr` | Entering `PUBLISHED` requires `summaryAr`; `officialSourceUrl` is optional for DRAFT and PUBLISHED records, is preserved when omitted from PATCH, and may be cleared with `null`. A supplied non-null value must be a valid HTTP(S) URL. Newly selected study/funding values must be active catalog choices. |
 | Service | `titleAr`, `slug`, `summaryAr`, `descriptionAr` | Standard publication status behavior. |
