@@ -31,6 +31,8 @@ describe('unsaved Article suggestion APIs', () => {
   let quotaCalls: number
   let contentCalls: number
   let seoCalls: number
+  let seoSlugRequests: boolean[]
+  let contentRepository: InMemoryContentRepository
 
   beforeAll(async () => {
     adminToken = await signAccessToken({ id: ADMIN_ID, role: 'ADMIN' }, JWT_SECRET)
@@ -42,6 +44,7 @@ describe('unsaved Article suggestion APIs', () => {
     quotaCalls = 0
     contentCalls = 0
     seoCalls = 0
+    seoSlugRequests = []
     const authRepository = new InMemoryAuthRepository()
     authRepository.addUser({ id: ADMIN_ID, name: 'Admin', email: 'admin@example.invalid', passwordHash: '$argon2id$test', role: 'ADMIN', isActive: true })
     authRepository.addUser({ id: SUPER_ADMIN_ID, name: 'Super', email: 'super@example.invalid', passwordHash: '$argon2id$test', role: 'SUPER_ADMIN', isActive: true })
@@ -50,12 +53,21 @@ describe('unsaved Article suggestion APIs', () => {
       consumeGeminiDailyQuota: async () => { quotaCalls += 1; return true },
     }
     const client: GeminiSeoClient = {
-      suggest: async () => { seoCalls += 1; return { seoTitleAr: 'دليل الدراسة الجامعية', seoDescriptionAr: 'وصف عربي صالح لمحركات البحث.' } },
+      suggest: async (_source, options) => {
+        seoCalls += 1
+        seoSlugRequests.push(options?.includeSlug === true)
+        return {
+          seoTitleAr: 'دليل الدراسة الجامعية', seoDescriptionAr: 'وصف عربي صالح لمحركات البحث.',
+          ...(options?.includeSlug ? { slug: 'university-study-guide' } : {}),
+        }
+      },
       suggestBody: async () => ({ bodyAr: input.bodyAr }),
       suggestContent: async () => { contentCalls += 1; return { titleAr: 'دليل الدراسة الجامعية', summaryAr: 'ملخص عربي واضح', bodyAr: input.bodyAr } },
     }
+    contentRepository = new InMemoryContentRepository()
+    const contentService = new ContentService(contentRepository)
     const contentRuntime: ContentRuntime = {
-      getService: () => new ContentService(new InMemoryContentRepository()),
+      getService: () => contentService,
       getSeoSuggestionService: () => new ArticleSeoSuggestionService(repository, client),
     }
     const authRuntime: AuthRuntime = { getConfig: () => config, getService: () => new AuthService(authRepository, JWT_SECRET) }
@@ -87,6 +99,36 @@ describe('unsaved Article suggestion APIs', () => {
     const invalidBody = await invalid.json() as { error: { code: string } }
     expect(invalid.status).toBe(400)
     expect(invalidBody.error.code).toBe('VALIDATION_ERROR')
+    expect({ reads, quotaCalls, contentCalls, seoCalls }).toEqual({ reads: 0, quotaCalls: 0, contentCalls: 0, seoCalls: 0 })
+  })
+
+  it('returns an optional valid slug only for CREATE-oriented includeSlug requests', async () => {
+    const createSeo = await request('/api/v1/admin/articles/seo-suggestions', adminToken, { ...input, includeSlug: true })
+    const createBody = await createSeo.json() as { data: Record<string, unknown> }
+    expect(createSeo.status).toBe(200)
+    expect(createBody.data).toMatchObject({ slug: 'university-study-guide', seoTitleAr: 'دليل الدراسة الجامعية' })
+
+    const editSeo = await request('/api/v1/admin/articles/seo-suggestions', adminToken, { ...input, includeSlug: false })
+    const editBody = await editSeo.json() as { data: Record<string, unknown> }
+    expect(editSeo.status).toBe(200)
+    expect(editBody.data).not.toHaveProperty('slug')
+    expect({ reads, quotaCalls, seoCalls, seoSlugRequests }).toEqual({ reads: 0, quotaCalls: 2, seoCalls: 2, seoSlugRequests: [true, false] })
+
+    const invalid = await request('/api/v1/admin/articles/seo-suggestions', adminToken, { ...input, includeSlug: 'true' })
+    expect(invalid.status).toBe(400)
+    expect({ quotaCalls, seoCalls }).toEqual({ quotaCalls: 2, seoCalls: 2 })
+  })
+
+  it('uses no Gemini provider or quota for the explicit deterministic Article fallback', async () => {
+    const created = await request('/api/v1/admin/articles', adminToken, {
+      titleAr: 'عنوان <strong>مقال</strong>', summaryAr: 'ملخص &nbsp; واضح', slug: 'deterministic-seo-fallback',
+      bodyAr: [{ type: 'paragraph', text: 'نص المقال' }], status: 'DRAFT', seoMode: 'deterministic',
+    })
+    const body = await created.json() as { data: Record<string, unknown> }
+    expect(created.status).toBe(201)
+    expect(body.data).toMatchObject({ seoTitleAr: 'عنوان مقال', seoDescriptionAr: 'ملخص واضح' })
+    expect(body.data).not.toHaveProperty('seoMode')
+    expect(await contentRepository.findBySlug('articles', 'deterministic-seo-fallback', false)).not.toBeNull()
     expect({ reads, quotaCalls, contentCalls, seoCalls }).toEqual({ reads: 0, quotaCalls: 0, contentCalls: 0, seoCalls: 0 })
   })
 })

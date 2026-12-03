@@ -143,20 +143,21 @@ describe.runIf(shouldRun)('content PostgreSQL integration', () => {
     expect(await repository.findBySlug('services', draftService.slug, true)).not.toBeNull()
   }, remoteContentScenarioTimeoutMs)
 
-  it('atomically derives Article SEO and prevents a stale concurrent slug update after first publication', async () => {
+  it('preserves explicit Article SEO and prevents a stale concurrent slug update after first publication', async () => {
     const article = track('articles', await service.create('articles', {
       titleAr: 'دليل <em>المنح</em> الدراسية', slug: slug('seo-slug-lifecycle'),
       summaryAr: 'ملخص <strong>عربي</strong> منظم للمنح الدراسية.',
       bodyAr: [{ type: 'paragraph', text: 'نص المقال.' }], status: 'DRAFT',
+      seoTitleAr: 'عنوان تحسين محركات البحث', seoDescriptionAr: 'وصف تحسين محركات البحث للمقال.',
     }, actorAdminId))
-    expect(article).toMatchObject({ seoTitleAr: 'دليل المنح الدراسية', seoDescriptionAr: 'ملخص عربي منظم للمنح الدراسية.', publishedAt: null })
+    expect(article).toMatchObject({ seoTitleAr: 'عنوان تحسين محركات البحث', seoDescriptionAr: 'وصف تحسين محركات البحث للمقال.', publishedAt: null })
     const staleUpdatedAt = article.updatedAt
     await new Promise((resolve) => setTimeout(resolve, 5))
     await service.update('articles', article.id, { titleAr: 'دليل منح دراسية محدث' }, actorAdminId)
     await expect(repository.update('articles', article.id, { seoTitleAr: 'عنوان قديم', __expectedUpdatedAt: staleUpdatedAt }, {
       actorAdminId, action: 'content.article.updated', resourceType: 'ARTICLE', metadata: { changedFields: ['seoTitleAr'] },
     })).rejects.toMatchObject({ status: 409, code: 'CONTENT_UPDATE_CONFLICT' })
-    await expect(service.getAdmin('articles', article.id)).resolves.toMatchObject({ seoTitleAr: 'دليل منح دراسية محدث' })
+    await expect(service.getAdmin('articles', article.id)).resolves.toMatchObject({ seoTitleAr: 'عنوان تحسين محركات البحث', seoDescriptionAr: 'وصف تحسين محركات البحث للمقال.' })
 
     let releasePublication!: () => void
     const publicationDone = new Promise<void>((resolve) => { releasePublication = resolve })
@@ -177,13 +178,15 @@ describe.runIf(shouldRun)('content PostgreSQL integration', () => {
       const staleSlugChange = service.update('articles', article.id, { slug: slug('racing-slug') }, actorAdminId)
       await slugSnapshotReached
       await expect(service.update('articles', article.id, { status: 'PUBLISHED' }, actorAdminId)).resolves.toMatchObject({ status: 'PUBLISHED' })
-      await expect(staleSlugChange).rejects.toMatchObject({ status: 409, code: 'PUBLISHED_SLUG_IMMUTABLE' })
+      await expect(staleSlugChange).rejects.toMatchObject({ status: 409, code: 'CONTENT_UPDATE_CONFLICT' })
     } finally {
       repository.update = originalUpdate
     }
 
     const published = await service.getAdmin('articles', article.id)
-    expect(published).toMatchObject({ slug: article.slug, status: 'PUBLISHED', publishedAt: expect.any(Date), seoTitleAr: 'دليل منح دراسية محدث', seoDescriptionAr: 'ملخص عربي منظم للمنح الدراسية.' })
+    expect(published).toMatchObject({ slug: article.slug, status: 'PUBLISHED', publishedAt: expect.any(Date), seoTitleAr: 'عنوان تحسين محركات البحث', seoDescriptionAr: 'وصف تحسين محركات البحث للمقال.' })
+    await expect(service.update('articles', article.id, { slug: slug('published-slug') }, actorAdminId)).rejects.toMatchObject({ status: 409, code: 'PUBLISHED_SLUG_IMMUTABLE' })
+    await expect(service.getAdmin('articles', article.id)).resolves.toMatchObject({ slug: article.slug })
     const firstPublishedAt = published.publishedAt
     await service.update('articles', article.id, { status: 'DRAFT' }, actorAdminId)
     await service.update('articles', article.id, { status: 'ARCHIVED' }, actorAdminId)
@@ -290,9 +293,22 @@ describe.runIf(shouldRun)('content PostgreSQL integration', () => {
     expect(current.featuredAt).toEqual(clock)
     const featured = await timedService.list('services', { page: 1, limit: 50, featured: true }, true)
     expect(featured.items.slice(0, 2).map(({ id }) => id)).toEqual([current.id, legacy.id])
+    const adminFeatured = await timedService.list('services', { page: 1, limit: 50, featured: true }, false)
+    expect(adminFeatured.items.slice(0, 2).map(({ id }) => id)).toEqual([current.id, legacy.id])
 
     clock = new Date('2026-11-15T09:00:00.000Z')
     await timedService.update('services', current.id, { titleAr: 'تحرير عادي' }, actorAdminId)
+    expect((await timedService.getAdmin('services', current.id)).featuredAt).toEqual(new Date('2026-11-14T09:00:00.000Z'))
+    await expect(repository.update('services', current.id, {
+      featured: false,
+      featuredAt: null,
+      __expectedUpdatedAt: current.updatedAt,
+    }, {
+      actorAdminId,
+      action: 'content.service.updated',
+      resourceType: 'SERVICE',
+      metadata: { changedFields: ['featured'] },
+    })).rejects.toMatchObject({ status: 409, code: 'CONTENT_UPDATE_CONFLICT' })
     expect((await timedService.getAdmin('services', current.id)).featuredAt).toEqual(new Date('2026-11-14T09:00:00.000Z'))
     await timedService.update('services', current.id, { featured: false }, actorAdminId)
     expect((await timedService.getAdmin('services', current.id)).featuredAt).toBeNull()

@@ -490,6 +490,49 @@ describe('student applications and inquiries APIs', () => {
     expect(repository.emailNotifications.some((notification) => notification.inquiry?.id === inquiry.id)).toBe(true)
   })
 
+  it('rechecks actor authorization at the submission mutation boundary', async () => {
+    await submit('/api/v1/applications', applicationInput())
+    await submit('/api/v1/inquiries', inquiryInput())
+    const application = repository.applications[0]
+    const inquiry = repository.inquiries[0]
+    if (!application || !inquiry) throw new Error('Missing authorization fixtures.')
+
+    repository.forbidMutationActor(ADMIN_ID)
+    const blockedUpdate = await adminRequest(
+      `/api/v1/admin/applications/${application.id}/status`,
+      'PATCH',
+      { status: 'CLOSED' },
+    )
+    expect(blockedUpdate.status).toBe(403)
+    expect(application.status).toBe('NEW')
+
+    repository.forbidMutationActor(SUPER_ADMIN_ID)
+    const blockedDelete = await adminRequest(
+      `/api/v1/admin/inquiries/${inquiry.id}`,
+      'DELETE',
+      { confirmation: 'DELETE' },
+      'SUPER_ADMIN',
+    )
+    expect(blockedDelete.status).toBe(403)
+    expect(repository.inquiries).toHaveLength(1)
+    expect(repository.audit.events).toHaveLength(0)
+  })
+
+  it('rolls back workflow updates when their audit entry cannot be persisted', async () => {
+    await submit('/api/v1/applications', applicationInput())
+    const application = repository.applications[0]
+    if (!application) throw new Error('Missing application fixture.')
+    repository.audit.failNextWrite = true
+
+    const failed = await adminRequest(
+      `/api/v1/admin/applications/${application.id}/status`,
+      'PATCH',
+      { status: 'IN_REVIEW', internalNote: 'لا يجب حفظها' },
+    )
+    expect(failed.status).toBe(500)
+    expect(application).toMatchObject({ status: 'NEW', internalNote: null })
+  })
+
   it('allows DELETE preflight only for the trusted Admin origin', async () => {
     for (const path of [
       `/api/v1/admin/applications/${ADMIN_ID}`,
@@ -551,7 +594,7 @@ describe('student applications and inquiries APIs', () => {
       (total, path) => total + Object.keys(path).filter((method) => methods.has(method)).length,
       0,
     )
-    expect(operationCount).toBe(148)
+    expect(operationCount).toBe(149)
     expect(response.headers.get('x-request-id')).toBe('task-5-openapi-check')
   })
 })

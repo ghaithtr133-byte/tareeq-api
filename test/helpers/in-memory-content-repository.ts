@@ -259,7 +259,7 @@ export class InMemoryContentRepository implements ContentRepository {
       if (query.sort === 'manual') {
         return Number(left.manualOrder ?? 0) - Number(right.manualOrder ?? 0) || right.createdAt.getTime() - left.createdAt.getTime() || left.id.localeCompare(right.id)
       }
-      if (publicOnly && query.featured === true && query.sort === undefined) {
+      if (query.featured === true && query.sort === undefined) {
         const leftFeaturedAt = left.featuredAt instanceof Date ? left.featuredAt.getTime() : Number.NEGATIVE_INFINITY
         const rightFeaturedAt = right.featuredAt instanceof Date ? right.featuredAt.getTime() : Number.NEGATIVE_INFINITY
         return rightFeaturedAt - leftFeaturedAt || right.createdAt.getTime() - left.createdAt.getTime() || left.id.localeCompare(right.id)
@@ -369,10 +369,14 @@ export class InMemoryContentRepository implements ContentRepository {
     const current = records[index]
     if (!current) throw new Error('Missing in-memory fixture.')
     const { __expectedUpdatedAt, ...fields } = data
-    if (resource === 'articles' && __expectedUpdatedAt instanceof Date && current.updatedAt.getTime() !== __expectedUpdatedAt.getTime()) {
-      throw new ApiError(409, 'CONTENT_UPDATE_CONFLICT', 'The Article changed before this update could be saved.', { fields: { _request: ['Refresh the Article and retry your changes.'] } })
+    if (__expectedUpdatedAt instanceof Date && current.updatedAt.getTime() !== __expectedUpdatedAt.getTime()) {
+      throw new ApiError(409, 'CONTENT_UPDATE_CONFLICT', 'The content changed before this update could be saved.', { fields: { _request: ['Refresh the content and retry your changes.'] } })
     }
-    const updated = { ...current, ...fields, updatedAt: new Date() } as ContentEntity
+    const now = new Date()
+    const updatedAt = now.getTime() > current.updatedAt.getTime()
+      ? now
+      : new Date(current.updatedAt.getTime() + 1)
+    const updated = { ...current, ...fields, updatedAt } as ContentEntity
     await this.audit.append(audit, id)
     records[index] = updated
     return resource === 'articles' ? this.articleDetails(updated, false) : updated

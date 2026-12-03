@@ -10,7 +10,7 @@ import {
 import type { AuthEnv } from '../auth/types.js'
 import { ApiError, errorResponseSchema, successEnvelopeSchema, successResponse } from '../shared/http.js'
 import type { ContentRuntime } from './runtime.js'
-import { articleBodySuggestionSchema, articleContentSuggestionSchema, articleOptimizationInputSchema, articleSeoSuggestionSchema } from './seo-suggestions.js'
+import { articleBodySuggestionSchema, articleContentSuggestionSchema, articleOptimizationInputSchema, articleSeoSuggestionInputSchema, articleSeoSuggestionResponseSchema, articleSeoSuggestionSchema } from './seo-suggestions.js'
 import {
   adminQuerySchemas,
   contentCreateSchemas,
@@ -279,7 +279,7 @@ const registerDocumentation = (
     path: `/admin/${resource}`,
     tags: [names.adminTag],
     summary: `List ${resource} for administration`,
-    description: 'ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering.',
+    description: 'ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.',
     security: [{ accessCookie: [] }],
     request: { query: adminQuerySchemas[resource] },
     responses: {
@@ -308,8 +308,10 @@ const registerDocumentation = (
     tags: [names.adminTag],
     summary: `Create ${names.article} ${names.singular}`,
     description: resource === 'articles'
-      ? 'ADMIN or SUPER_ADMIN only. New Articles accept an ordered, duplicate-free scholarshipIds array. If both fields are supplied, legacy scholarshipId must equal the first array item. New records default to DRAFT. When seoTitleAr or seoDescriptionAr is omitted, the Backend deterministically derives it from titleAr or summaryAr; valid explicit metadata is preserved.'
-      : resource === 'universities' || resource === 'scholarships'
+      ? 'ADMIN or SUPER_ADMIN only. New Articles accept an ordered, duplicate-free scholarshipIds array. If both fields are supplied, legacy scholarshipId must equal the first array item. New records default to DRAFT. Submit validated final seoTitleAr and seoDescriptionAr explicitly after successful Gemini SEO generation, or omit them to retain null metadata. Only after an explicit Frontend fallback choice, seoMode: deterministic derives both locally from titleAr and summaryAr without calling Gemini; it cannot be combined with explicit SEO fields.'
+      : resource === 'scholarships'
+        ? 'ADMIN or SUPER_ADMIN only. New records default to DRAFT unless a valid PUBLISHED state is explicitly requested. A non-empty Arabic summaryAr is required when creating a PUBLISHED record; officialSourceUrl is optional for both DRAFT and PUBLISHED Scholarships, but supplied non-null values must be valid HTTP(S) URLs.'
+      : resource === 'universities'
         ? 'ADMIN or SUPER_ADMIN only. New records default to DRAFT unless a valid PUBLISHED state is explicitly requested. A non-empty Arabic summaryAr is required when creating a PUBLISHED record; it remains optional for DRAFT records.'
       : 'ADMIN or SUPER_ADMIN only. New records default to DRAFT unless a valid PUBLISHED state is explicitly requested.',
     security: [{ accessCookie: [] }],
@@ -329,8 +331,10 @@ const registerDocumentation = (
     tags: [names.adminTag],
     summary: `Update ${names.article} ${names.singular}`,
     description: resource === 'articles'
-      ? 'ADMIN or SUPER_ADMIN only. Every omitted field, including status, preserves its persisted value. Omitted scholarship association fields preserve links; scholarshipIds replaces them in order, [] clears them, and legacy scholarshipId alone maps to zero or one link. Missing SEO metadata is generated from Article titleAr/summaryAr; deterministically derived matching metadata is refreshed when its source changes, while explicit or nonmatching metadata is preserved. A slug may change only before first publication; any Article with a persisted first-publication timestamp rejects a different slug, even when currently DRAFT or ARCHIVED.'
-      : resource === 'universities' || resource === 'scholarships'
+      ? 'ADMIN or SUPER_ADMIN only. Every omitted field, including status and SEO metadata, preserves its persisted value. Omitted scholarship association fields preserve links; scholarshipIds replaces them in order, [] clears them, and legacy scholarshipId alone maps to zero or one link. The Backend never invokes Gemini during PATCH. The Frontend normally submits explicitly chosen final seoTitleAr and seoDescriptionAr in the same qualifying PATCH; unrelated updates omit SEO fields. Only after an explicit fallback choice, seoMode: deterministic derives and replaces both values from the final merged titleAr and summaryAr without calling Gemini; it cannot be combined with explicit SEO fields. A slug may change only before first publication; any Article with a persisted first-publication timestamp rejects a different slug, even when currently DRAFT or ARCHIVED.'
+      : resource === 'scholarships'
+        ? 'ADMIN or SUPER_ADMIN only. Every omitted field, including status and officialSourceUrl, preserves its persisted value. Supports explicit publication transitions; the first publication timestamp and any previously published slug are preserved. Moving a DRAFT or ARCHIVED record to PUBLISHED requires a non-empty Arabic summaryAr. officialSourceUrl is optional for published Scholarships and may be cleared with null; supplied non-null values must be valid HTTP(S) URLs. Existing PUBLISHED legacy records without a summary remain editable until a later publication transition.'
+      : resource === 'universities'
         ? 'ADMIN or SUPER_ADMIN only. Every omitted field, including status, preserves its persisted value. Supports explicit publication transitions; the first publication timestamp and any previously published slug are preserved. Moving a DRAFT or ARCHIVED record to PUBLISHED requires a non-empty Arabic summaryAr. Existing PUBLISHED legacy records without one remain editable until a later publication transition.'
       : 'ADMIN or SUPER_ADMIN only. Every omitted field, including status, preserves its persisted value. Supports explicit publication transitions; the first publication timestamp and any previously published slug are preserved.',
     security: [{ accessCookie: [] }],
@@ -469,10 +473,10 @@ export const createContentRoutes = (
 
   routes.openAPIRegistry.registerPath({
     method: 'post', path: '/admin/articles/seo-suggestions', tags: ['Admin — Articles'], summary: 'Generate Arabic SEO suggestions from unsaved Article form values',
-    description: 'ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns non-persisted SEO metadata. This is independent of content optimization and shares its daily quota.',
-    security: [{ accessCookie: [] }], request: { body: { required: true, content: { 'application/json': { schema: articleOptimizationInputSchema, example: { titleAr: 'دليل الدراسة الجامعية', summaryAr: 'ملخص عربي للموضوع.', bodyAr: [{ type: 'paragraph', text: 'محتوى عربي منظم.' }] } } } } },
+    description: 'ADMIN or SUPER_ADMIN only. Validates the submitted current titleAr, summaryAr, and bodyAr without reading or writing an Article. Makes one Gemini request and returns non-persisted SEO metadata. includeSlug=true, intended only for CREATE, additionally requests a valid descriptive English slug in that same provider call; an absent or invalid provider slug is omitted while valid SEO metadata is retained. This is independent of content optimization and shares its daily quota.',
+    security: [{ accessCookie: [] }], request: { body: { required: true, content: { 'application/json': { schema: articleSeoSuggestionInputSchema, example: { titleAr: 'دليل الدراسة الجامعية', summaryAr: 'ملخص عربي للموضوع.', bodyAr: [{ type: 'paragraph', text: 'محتوى عربي منظم.' }], includeSlug: true } } } } },
     responses: {
-      200: { description: 'Validated non-persisted SEO suggestions.', content: { 'application/json': { schema: successEnvelopeSchema(articleSeoSuggestionSchema), example: { success: true, data: { seoTitleAr: 'دليل الدراسة الجامعية', seoDescriptionAr: 'تعرف على أهم المعلومات والخطوات للدراسة الجامعية.' } } } } },
+      200: { description: 'Validated non-persisted SEO suggestions. slug is present only for includeSlug=true when the provider supplies a valid value.', content: { 'application/json': { schema: successEnvelopeSchema(articleSeoSuggestionResponseSchema), example: { success: true, data: { seoTitleAr: 'دليل الدراسة الجامعية', seoDescriptionAr: 'تعرف على أهم المعلومات والخطوات للدراسة الجامعية.', slug: 'university-study-guide' } } } } },
       400: contentErrorResponses[400], 401: contentErrorResponses[401], 403: contentErrorResponses[403], 413: { description: 'Submitted content exceeds the safe bounded suggestion-input size.', content: { 'application/json': { schema: errorResponseSchema } } },
       415: contentErrorResponses[415], 429: { description: 'Either `GEMINI_DAILY_LIMIT_REACHED` or `GEMINI_PROVIDER_QUOTA_EXCEEDED`.', content: { 'application/json': { schema: errorResponseSchema } } },
       502: { description: 'Gemini returned invalid metadata.', content: { 'application/json': { schema: errorResponseSchema } } }, 503: { description: 'Gemini is not configured or its configured model is unavailable.', content: { 'application/json': { schema: errorResponseSchema } } }, 504: { description: 'Gemini timed out.', content: { 'application/json': { schema: errorResponseSchema } } },
@@ -481,7 +485,8 @@ export const createContentRoutes = (
   adminRoutes.post('/articles/seo-suggestions', async (c) => {
     const service = contentRuntime.getSeoSuggestionService?.()
     if (!service) throw new ApiError(503, 'SEO_SUGGESTIONS_NOT_CONFIGURED', 'SEO suggestions are not configured.')
-    return c.json(successResponse(await service.suggestSeoInput(parse(articleOptimizationInputSchema, await readJson(c.req.raw)))), 200)
+    const input = parse(articleSeoSuggestionInputSchema, await readJson(c.req.raw))
+    return c.json(successResponse(await service.suggestSeoInput(input)), 200)
   })
 
   for (const resource of contentResources) {

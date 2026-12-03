@@ -26,6 +26,9 @@ const HARD_DELETE_CHALLENGE_TTL_MS = 5 * 60 * 1000
 const AUTO_SEO_TITLE_LIMIT = 120
 const AUTO_SEO_DESCRIPTION_LIMIT = 320
 
+// This is intentionally deterministic and local. It is invoked only when the
+// administrator explicitly requests seoMode: "deterministic"; CREATE and PATCH
+// never silently derive SEO metadata.
 const cleanSeoText = (value: string) => value
   .replace(/<[^>]*>/g, ' ')
   .replace(/&(nbsp|amp|lt|gt|quot|#39);/gi, (_match, entity: string) => ({
@@ -48,11 +51,11 @@ const conciseSeoText = (value: string, limit: number) => {
   return (lastSpace >= Math.max(1, candidate.length - 40) ? candidate.slice(0, lastSpace) : candidate).trim()
 }
 
-const automaticArticleSeoTitle = (titleAr: unknown) => typeof titleAr === 'string'
+const deterministicArticleSeoTitle = (titleAr: unknown) => typeof titleAr === 'string'
   ? conciseSeoText(titleAr, AUTO_SEO_TITLE_LIMIT)
   : ''
 
-const automaticArticleSeoDescription = (summaryAr: unknown) => typeof summaryAr === 'string'
+const deterministicArticleSeoDescription = (summaryAr: unknown) => typeof summaryAr === 'string'
   ? conciseSeoText(summaryAr, AUTO_SEO_DESCRIPTION_LIMIT)
   : ''
 
@@ -312,6 +315,10 @@ export class ContentService {
     actorAdminId: string,
   ) {
     input = this.normalizeArticleAssociations(resource, input, true)
+    const seoMode = resource === 'articles' ? input.seoMode : undefined
+    const writeInput = { ...input }
+    delete writeInput.seoMode
+    input = writeInput
     const status = input.status ?? 'DRAFT'
     const now = this.now()
     const data: ContentWriteData = {
@@ -320,7 +327,7 @@ export class ContentService {
       featuredAt: input.featured ? now : null,
       publishedAt: status === 'PUBLISHED' ? now : null,
     }
-    this.applyAutomaticArticleSeoOnCreate(resource, data)
+    this.applyRequestedDeterministicArticleSeo(resource, seoMode, data, data)
     this.normalizeDates(data)
     await this.validateWrite(resource, data, status === 'PUBLISHED')
     await this.ensureUniqueSlug(resource, String(data.slug))
@@ -349,6 +356,10 @@ export class ContentService {
     }
 
     input = this.normalizeArticleAssociations(resource, input, false)
+    const seoMode = resource === 'articles' ? input.seoMode : undefined
+    const writeInput = { ...input }
+    delete writeInput.seoMode
+    input = writeInput
 
     if (
       current.publishedAt &&
@@ -364,9 +375,6 @@ export class ContentService {
     }
 
     const enteringPublication = input.status === 'PUBLISHED' && current.status !== 'PUBLISHED'
-    const validatesPublishedScholarshipSource =
-      resource === 'scholarships' &&
-      Object.prototype.hasOwnProperty.call(input, 'officialSourceUrl')
     const next = { ...current, ...input } as ContentWriteData
     this.normalizeDates(next)
     await this.validateWrite(
@@ -374,14 +382,13 @@ export class ContentService {
       next,
       enteringPublication,
       resource === 'scholarships' && (input.studyLevel !== undefined || input.fundingType !== undefined),
-      validatesPublishedScholarshipSource,
     )
     if (typeof input.slug === 'string' && input.slug !== current.slug) {
       await this.ensureUniqueSlug(resource, input.slug, id)
     }
 
     const data = { ...input, __expectedUpdatedAt: current.updatedAt } as ContentWriteData
-    this.applyAutomaticArticleSeoOnUpdate(resource, current, next, data)
+    this.applyRequestedDeterministicArticleSeo(resource, seoMode, next, data)
     this.normalizeDates(data)
     if (input.featured === true && current.featured === false) {
       data.featuredAt = this.now()
@@ -422,40 +429,15 @@ export class ContentService {
     }
   }
 
-  private applyAutomaticArticleSeoOnCreate(resource: ContentResource, data: ContentWriteData) {
-    if (resource !== 'articles') return
-    if (data.seoTitleAr === undefined) {
-      const value = automaticArticleSeoTitle(data.titleAr)
-      if (value) data.seoTitleAr = value
-    }
-    if (data.seoDescriptionAr === undefined) {
-      const value = automaticArticleSeoDescription(data.summaryAr)
-      if (value) data.seoDescriptionAr = value
-    }
-  }
-
-  private applyAutomaticArticleSeoOnUpdate(
+  private applyRequestedDeterministicArticleSeo(
     resource: ContentResource,
-    current: ContentEntity,
-    next: ContentWriteData,
+    seoMode: unknown,
+    source: ContentWriteData,
     data: ContentWriteData,
   ) {
-    if (resource !== 'articles') return
-    const previousTitle = automaticArticleSeoTitle(current.titleAr)
-    const previousDescription = automaticArticleSeoDescription(current.summaryAr)
-    const nextTitle = automaticArticleSeoTitle(next.titleAr)
-    const nextDescription = automaticArticleSeoDescription(next.summaryAr)
-
-    if (data.seoTitleAr === undefined && nextTitle) {
-      if (current.seoTitleAr == null || (data.titleAr !== undefined && current.seoTitleAr === previousTitle)) {
-        data.seoTitleAr = nextTitle
-      }
-    }
-    if (data.seoDescriptionAr === undefined && nextDescription) {
-      if (current.seoDescriptionAr == null || (data.summaryAr !== undefined && current.seoDescriptionAr === previousDescription)) {
-        data.seoDescriptionAr = nextDescription
-      }
-    }
+    if (resource !== 'articles' || seoMode !== 'deterministic') return
+    data.seoTitleAr = deterministicArticleSeoTitle(source.titleAr)
+    data.seoDescriptionAr = deterministicArticleSeoDescription(source.summaryAr)
   }
 
   private normalizeArticleAssociations(
@@ -495,23 +477,10 @@ export class ContentService {
     data: ContentWriteData,
     enteringPublication = false,
     validateScholarshipOptions = true,
-    validatesPublishedScholarshipSource = false,
   ) {
     if (resource === 'scholarships' && validateScholarshipOptions) {
       if (typeof data.studyLevel === 'string' && !await this.repository.activeScholarshipOptionExists('STUDY_LEVEL', data.studyLevel)) throw relationError('studyLevel', 'Select an active study-level option.')
       if (typeof data.fundingType === 'string' && !await this.repository.activeScholarshipOptionExists('FUNDING_TYPE', data.fundingType)) throw relationError('fundingType', 'Select an active funding-type option.')
-    }
-    if (
-      resource === 'scholarships' &&
-      (enteringPublication || validatesPublishedScholarshipSource) &&
-      !data.officialSourceUrl
-    ) {
-      throw new ApiError(
-        400,
-        'PUBLICATION_REQUIREMENTS_NOT_MET',
-        'The scholarship cannot be published without an official source URL.',
-        { fields: { officialSourceUrl: ['An official source URL is required before publication.'] } },
-      )
     }
     if (
       enteringPublication &&

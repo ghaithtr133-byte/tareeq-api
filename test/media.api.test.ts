@@ -278,6 +278,37 @@ describe('Task #7 Cloudinary media upload API', () => {
     })
   })
 
+  it('rejects duplicate multipart resource or file fields before Cloudinary is called', async () => {
+    const duplicateFile = new FormData()
+    duplicateFile.append('resource', 'countries')
+    duplicateFile.append('file', pngFile())
+    duplicateFile.append('file', pngFile())
+    const duplicateFileResponse = await app.request('/api/v1/admin/uploads/images', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, Cookie: `${ACCESS_COOKIE_NAME}=${adminToken}` },
+      body: duplicateFile,
+    })
+    expect(duplicateFileResponse.status).toBe(400)
+    await expect(duplicateFileResponse.json()).resolves.toMatchObject({
+      error: { code: 'VALIDATION_ERROR', details: { fields: { file: expect.any(Array) } } },
+    })
+
+    const duplicateResource = new FormData()
+    duplicateResource.append('resource', 'countries')
+    duplicateResource.append('resource', 'articles')
+    duplicateResource.append('file', pngFile())
+    const duplicateResourceResponse = await app.request('/api/v1/admin/uploads/images', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, Cookie: `${ACCESS_COOKIE_NAME}=${adminToken}` },
+      body: duplicateResource,
+    })
+    expect(duplicateResourceResponse.status).toBe(400)
+    await expect(duplicateResourceResponse.json()).resolves.toMatchObject({
+      error: { code: 'VALIDATION_ERROR', details: { fields: { resource: expect.any(Array) } } },
+    })
+    expect(provider.calls).toHaveLength(0)
+  })
+
   it('fails safely when Cloudinary is missing or rejects the upload', async () => {
     app = buildApp(new UnavailableImageProvider())
     const unavailable = await upload(pngFile())

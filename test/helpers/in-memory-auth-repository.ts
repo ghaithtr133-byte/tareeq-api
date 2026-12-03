@@ -218,6 +218,12 @@ export class InMemoryAuthRepository implements AuthRepository, AdminManagementRe
 
   async createPasswordRecoveryChallenge(input: PasswordRecoveryChallengeInput, now: Date) {
     return this.withMutation(async () => {
+      if (input.actorAdminId) {
+        const actor = this.users.get(input.actorAdminId)
+        if (!actor?.isActive || actor.role !== 'SUPER_ADMIN') {
+          return { outcome: 'ACTOR_FORBIDDEN' as const }
+        }
+      }
       const windowStart = Math.floor(now.getTime() / PASSWORD_RECOVERY_RATE_WINDOW_MS)
       const consumeRate = (scope: string, identifierHash: string, limit: number) => {
         const key = `${scope}:${identifierHash}:${windowStart}`

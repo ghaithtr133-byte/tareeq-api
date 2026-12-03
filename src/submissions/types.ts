@@ -88,6 +88,12 @@ export type SubmissionUpdate = {
 export type SubmissionDeletionResult =
   | { outcome: 'DELETED'; id: string; emailNotificationCount: number }
   | { outcome: 'NOT_FOUND' }
+  | { outcome: 'ACTOR_FORBIDDEN' }
+
+export type SubmissionUpdateResult<T> =
+  | { outcome: 'UPDATED'; record: T }
+  | { outcome: 'NOT_FOUND' }
+  | { outcome: 'ACTOR_FORBIDDEN' }
 
 export type PublishedCountryReference = { id: string }
 export type PublishedUniversityReference = { id: string; countryId: string }
@@ -133,12 +139,12 @@ export interface SubmissionRepository {
     id: string,
     data: SubmissionUpdate,
     audit: AuditIntent,
-  ): Promise<StudentApplicationRecord>
+  ): Promise<SubmissionUpdateResult<StudentApplicationRecord>>
   updateInquiry(
     id: string,
     data: SubmissionUpdate,
     audit: AuditIntent,
-  ): Promise<GeneralInquiryRecord>
+  ): Promise<SubmissionUpdateResult<GeneralInquiryRecord>>
   deleteApplication(id: string, audit: AuditIntent): Promise<SubmissionDeletionResult>
   deleteInquiry(id: string, audit: AuditIntent): Promise<SubmissionDeletionResult>
 }

@@ -1,5 +1,5 @@
 import { getPrisma } from '../database/client.js'
-import { Prisma } from '../generated/prisma/client.js'
+import { type AdminUser, Prisma } from '../generated/prisma/client.js'
 import type { AuditIntent } from '../audit/types.js'
 import type {
   AvailableScholarshipReference,
@@ -36,6 +36,21 @@ const auditData = (audit: AuditIntent, resourceId: string) => ({
   resourceId,
   metadata: audit.metadata as Prisma.InputJsonValue,
 })
+
+const lockMutationActor = async (
+  transaction: Prisma.TransactionClient,
+  actorAdminId: string,
+  permittedRoles: readonly ('ADMIN' | 'SUPER_ADMIN')[],
+) => {
+  const actors = await transaction.$queryRaw<Array<Pick<AdminUser, 'role' | 'isActive'>>>`
+    SELECT "role", "isActive"
+    FROM "AdminUser"
+    WHERE "id" = ${actorAdminId}::uuid
+    FOR UPDATE
+  `
+  const actor = actors[0]
+  return Boolean(actor?.isActive && permittedRoles.includes(actor.role))
+}
 
 export class PrismaSubmissionRepository implements SubmissionRepository {
   async consumeRateLimit(
@@ -222,12 +237,17 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
     audit: AuditIntent,
   ) {
     return getPrisma().$transaction(async (transaction) => {
-      const record = await transaction.studentApplication.update({
+      if (!await lockMutationActor(transaction, audit.actorAdminId, ['ADMIN', 'SUPER_ADMIN'])) {
+        return { outcome: 'ACTOR_FORBIDDEN' as const }
+      }
+      const updated = await transaction.studentApplication.updateMany({
         where: { id },
         data,
       })
+      if (updated.count !== 1) return { outcome: 'NOT_FOUND' as const }
+      const record = await transaction.studentApplication.findUniqueOrThrow({ where: { id } })
       await transaction.adminAuditLog.create({ data: auditData(audit, id) })
-      return asApplication(record)
+      return { outcome: 'UPDATED' as const, record: asApplication(record) }
     })
   }
 
@@ -237,19 +257,29 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
     audit: AuditIntent,
   ) {
     return getPrisma().$transaction(async (transaction) => {
-      const record = await transaction.generalInquiry.update({
+      if (!await lockMutationActor(transaction, audit.actorAdminId, ['ADMIN', 'SUPER_ADMIN'])) {
+        return { outcome: 'ACTOR_FORBIDDEN' as const }
+      }
+      const updated = await transaction.generalInquiry.updateMany({
         where: { id },
         data,
       })
+      if (updated.count !== 1) return { outcome: 'NOT_FOUND' as const }
+      const record = await transaction.generalInquiry.findUniqueOrThrow({ where: { id } })
       await transaction.adminAuditLog.create({ data: auditData(audit, id) })
-      return asInquiry(record)
+      return { outcome: 'UPDATED' as const, record: asInquiry(record) }
     })
   }
 
   async deleteApplication(id: string, audit: AuditIntent) {
     return getPrisma().$transaction(async (transaction) => {
-      const existing = await transaction.studentApplication.findUnique({ where: { id }, select: { id: true } })
-      if (!existing) return { outcome: 'NOT_FOUND' as const }
+      if (!await lockMutationActor(transaction, audit.actorAdminId, ['SUPER_ADMIN'])) {
+        return { outcome: 'ACTOR_FORBIDDEN' as const }
+      }
+      const existing = await transaction.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "StudentApplication" WHERE "id" = ${id}::uuid FOR UPDATE
+      `
+      if (!existing[0]) return { outcome: 'NOT_FOUND' as const }
       const notifications = await transaction.emailNotification.deleteMany({ where: { applicationId: id } })
       await transaction.studentApplication.delete({ where: { id } })
       await transaction.adminAuditLog.create({ data: auditData({
@@ -262,8 +292,13 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
 
   async deleteInquiry(id: string, audit: AuditIntent) {
     return getPrisma().$transaction(async (transaction) => {
-      const existing = await transaction.generalInquiry.findUnique({ where: { id }, select: { id: true } })
-      if (!existing) return { outcome: 'NOT_FOUND' as const }
+      if (!await lockMutationActor(transaction, audit.actorAdminId, ['SUPER_ADMIN'])) {
+        return { outcome: 'ACTOR_FORBIDDEN' as const }
+      }
+      const existing = await transaction.$queryRaw<Array<{ id: string }>>`
+        SELECT "id" FROM "GeneralInquiry" WHERE "id" = ${id}::uuid FOR UPDATE
+      `
+      if (!existing[0]) return { outcome: 'NOT_FOUND' as const }
       const notifications = await transaction.emailNotification.deleteMany({ where: { inquiryId: id } })
       await transaction.generalInquiry.delete({ where: { id } })
       await transaction.adminAuditLog.create({ data: auditData({

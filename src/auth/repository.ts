@@ -25,6 +25,11 @@ export type PasswordRecoveryChallengeForDelivery = {
   name: string
 }
 
+export type PasswordRecoveryChallengeCreationResult =
+  | PasswordRecoveryChallengeForDelivery
+  | { outcome: 'ACTOR_FORBIDDEN' }
+  | null
+
 export type PasswordRecoveryVerificationInput = {
   challengeId: string
   otpHash: string
@@ -61,7 +66,7 @@ export interface AuthRepository {
   createPasswordRecoveryChallenge(
     input: PasswordRecoveryChallengeInput,
     now: Date,
-  ): Promise<PasswordRecoveryChallengeForDelivery | null>
+  ): Promise<PasswordRecoveryChallengeCreationResult>
   invalidatePasswordRecoveryChallenge(id: string, now: Date): Promise<void>
   verifyPasswordRecoveryChallenge(
     input: PasswordRecoveryVerificationInput,

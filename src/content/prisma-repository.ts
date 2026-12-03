@@ -73,10 +73,35 @@ const asArticle = (value: unknown) => {
 }
 const asResourceEntity = (resource: ContentResource, value: unknown) => resource === 'articles' ? asArticle(value) : asEntity(value)
 const skipFor = (query: ContentListQuery) => (query.page - 1) * query.limit
-const articleMutationLockId = (id: string) => {
+const contentMutationLockId = (resource: ContentResource, id: string) => {
   let hash = 0
-  for (const character of `article:${id}`) hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619)
+  // Preserve the Article lock namespace so a rolling deployment continues to
+  // serialize Article lifecycle updates with already-running instances.
+  const key = resource === 'articles' ? `article:${id}` : `${resource}:${id}`
+  for (const character of key) hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619)
   return 8_100_000 + (hash >>> 0) % 1_000_000
+}
+
+const assertFreshContentSnapshot = async (
+  transaction: Prisma.TransactionClient,
+  resource: ContentResource,
+  id: string,
+  expectedUpdatedAt: unknown,
+) => {
+  if (!(expectedUpdatedAt instanceof Date)) return
+  const record = await ({
+    countries: () => transaction.country.findUnique({ where: { id }, select: { updatedAt: true } }),
+    universities: () => transaction.university.findUnique({ where: { id }, select: { updatedAt: true } }),
+    scholarships: () => transaction.scholarship.findUnique({ where: { id }, select: { updatedAt: true } }),
+    services: () => transaction.service.findUnique({ where: { id }, select: { updatedAt: true } }),
+    articles: () => transaction.article.findUnique({ where: { id }, select: { updatedAt: true } }),
+  })[resource]()
+  if (!record) throw new ApiError(404, 'CONTENT_NOT_FOUND', 'Content record not found.')
+  if (record.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
+    throw new ApiError(409, 'CONTENT_UPDATE_CONFLICT', 'The content changed before this update could be saved.', {
+      fields: { _request: ['Refresh the content and retry your changes.'] },
+    })
+  }
 }
 
 const universityDirectoryWhere = (
@@ -553,7 +578,7 @@ export class PrismaContentRepository implements ContentRepository {
         }
         const orderBy: Prisma.CountryOrderByWithRelationInput[] = query.sort === 'manual'
           ? [{ manualOrder: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }]
-          : publicOnly && query.featured === true && query.sort === undefined
+          : query.featured === true && query.sort === undefined
           ? [{ featuredAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }]
           : [{ createdAt: 'desc' }, { id: 'asc' }]
         const [items, total] = await Promise.all([
@@ -571,7 +596,7 @@ export class PrismaContentRepository implements ContentRepository {
         const orderBy: Prisma.UniversityOrderByWithRelationInput[] =
           query.sort === 'name'
             ? [{ nameAr: 'asc' }, { id: 'asc' }]
-            : publicOnly && query.featured === true && query.sort === undefined
+            : query.featured === true && query.sort === undefined
               ? [{ featuredAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }]
               : [{ createdAt: 'desc' }, { id: 'asc' }]
         const [items, total] = await Promise.all([
@@ -629,14 +654,10 @@ export class PrismaContentRepository implements ContentRepository {
               : {}
           ),
         }
-        const orderBy: Prisma.ScholarshipOrderByWithRelationInput[] = publicOnly
-          ? query.sort === 'deadline'
+        const orderBy: Prisma.ScholarshipOrderByWithRelationInput[] = query.sort === 'deadline'
             ? [{ verifiedDeadline: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }]
             : query.featured === true && query.sort === undefined
               ? [{ featuredAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }]
-              : [{ createdAt: 'desc' }, { id: 'asc' }]
-          : query.sort === 'deadline'
-            ? [{ verifiedDeadline: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }]
             : [{ createdAt: 'desc' }, { id: 'asc' }]
         if (!publicOnly && query.sort === 'deadline') {
           const records = await prisma.scholarship.findMany({ where, include: { country: relationSelections.country, university: relationSelections.university } })
@@ -671,7 +692,7 @@ export class PrismaContentRepository implements ContentRepository {
         }
         const orderBy: Prisma.ServiceOrderByWithRelationInput[] = query.sort === 'manual'
           ? [{ manualOrder: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }]
-          : publicOnly && query.featured === true && query.sort === undefined
+          : query.featured === true && query.sort === undefined
           ? [{ featuredAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }]
           : [{ createdAt: 'desc' }, { id: 'asc' }]
         const [items, total] = await Promise.all([
@@ -694,7 +715,7 @@ export class PrismaContentRepository implements ContentRepository {
               ] }
             : {}),
         }
-        const orderBy: Prisma.ArticleOrderByWithRelationInput[] = publicOnly && query.featured === true && query.sort === undefined
+        const orderBy: Prisma.ArticleOrderByWithRelationInput[] = query.featured === true && query.sort === undefined
           ? [{ featuredAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }]
           : [{ createdAt: 'desc' }, { id: 'asc' }]
         const [items, total] = await Promise.all([
@@ -862,10 +883,13 @@ export class PrismaContentRepository implements ContentRepository {
     const prisma = getPrisma()
     try {
       return await prisma.$transaction(async (transaction) => {
+        const { __expectedUpdatedAt, ...writeData } = data
+        await acquireTransactionAdvisoryLock(transaction, contentMutationLockId(resource, id))
+        await assertFreshContentSnapshot(transaction, resource, id, __expectedUpdatedAt)
         const record = await (async () => {
           switch (resource) {
             case 'countries': {
-              const { studyGuideSections, ...fields } = data
+              const { studyGuideSections, ...fields } = writeData
               if (Array.isArray(studyGuideSections)) {
                 for (const [displayOrder, item] of (studyGuideSections as Array<{ section: string; contentAr: string | null }>).entries()) {
                   const update = await transaction.countryStudyGuideSection.updateMany({ where: { countryId: id, section: item.section as never }, data: { bodyAr: item.contentAr ?? '', displayOrder } })
@@ -874,10 +898,10 @@ export class PrismaContentRepository implements ContentRepository {
               }
               return transaction.country.update({ where: { id }, data: fields as unknown as Prisma.CountryUncheckedUpdateInput, include: { studyGuideSections: { orderBy: [{ displayOrder: 'asc' }, { id: 'asc' }] } } })
             }
-            case 'universities': return transaction.university.update({ where: { id }, data: data as unknown as Prisma.UniversityUncheckedUpdateInput, include: { country: relationSelections.country, city: relationSelections.city } })
-            case 'scholarships': return transaction.scholarship.update({ where: { id }, data: data as unknown as Prisma.ScholarshipUncheckedUpdateInput, include: { country: relationSelections.country, university: relationSelections.university } })
+            case 'universities': return transaction.university.update({ where: { id }, data: writeData as unknown as Prisma.UniversityUncheckedUpdateInput, include: { country: relationSelections.country, city: relationSelections.city } })
+            case 'scholarships': return transaction.scholarship.update({ where: { id }, data: writeData as unknown as Prisma.ScholarshipUncheckedUpdateInput, include: { country: relationSelections.country, university: relationSelections.university } })
             case 'services': {
-              const { detailItems, ...fields } = data
+              const { detailItems, ...fields } = writeData
               if (Array.isArray(detailItems)) {
                 for (const item of detailItems as Array<{ id?: string; kind: 'STEP' | 'BENEFIT'; titleAr: string; descriptionAr?: string | null; iconKey?: string | null }>) {
                   if (item.id) {
@@ -893,15 +917,11 @@ export class PrismaContentRepository implements ContentRepository {
               return transaction.service.update({ where: { id }, data: fields as unknown as Prisma.ServiceUncheckedUpdateInput, include: { detailItems: { orderBy: [{ kind: 'asc' }, { displayOrder: 'asc' }, { id: 'asc' }] } } })
             }
             case 'articles': {
-              await acquireTransactionAdvisoryLock(transaction, articleMutationLockId(id))
-              const { scholarshipIds, __expectedUpdatedAt, ...fields } = data
+              const { scholarshipIds, ...fields } = writeData
               const current = await transaction.article.findUnique({ where: { id }, select: { slug: true, publishedAt: true, updatedAt: true } })
               if (!current) throw new ApiError(404, 'CONTENT_NOT_FOUND', 'Article not found.')
               if (typeof fields.slug === 'string' && current.publishedAt && current.slug !== fields.slug) {
                 throw new ApiError(409, 'PUBLISHED_SLUG_IMMUTABLE', 'A previously published slug cannot be changed.', { fields: { slug: ['Keep the existing public slug.'] } })
-              }
-              if (__expectedUpdatedAt instanceof Date && current.updatedAt.getTime() !== __expectedUpdatedAt.getTime()) {
-                throw new ApiError(409, 'CONTENT_UPDATE_CONFLICT', 'The Article changed before this update could be saved.', { fields: { _request: ['Refresh the Article and retry your changes.'] } })
               }
               const replacesAssociations = Array.isArray(scholarshipIds)
               const ids = replacesAssociations ? scholarshipIds as string[] : []

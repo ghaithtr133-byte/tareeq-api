@@ -81,6 +81,26 @@ export const createSiteSettingsRoutes = (
   })
 
   routes.openAPIRegistry.registerPath({
+    method: 'get',
+    path: '/admin/site-settings',
+    tags: ['Admin — Site Settings'],
+    summary: 'Get site settings for editing',
+    description: 'SUPER_ADMIN only. Returns the allowlisted public organization, contact, address, and supported social-link fields used by the editing form. Environment variables, credentials, and other private configuration are never included.',
+    security: [{ accessCookie: [] }],
+    responses: {
+      200: {
+        description: 'Editable public site settings.',
+        content: { 'application/json': {
+          schema: siteSettingsResponseSchema,
+          example: { success: true, data: settingsExample },
+        } },
+      },
+      401: siteSettingsErrorResponses[401],
+      403: siteSettingsErrorResponses[403],
+    },
+  })
+
+  routes.openAPIRegistry.registerPath({
     method: 'patch',
     path: '/admin/site-settings',
     tags: ['Admin — Site Settings'],
@@ -118,6 +138,9 @@ export const createSiteSettingsRoutes = (
   adminRoutes.use('/site-settings', requireRole('SUPER_ADMIN'))
 
   publicRoutes.get('/site-settings', async (c) =>
+    c.json(successResponse(await runtime.getService().getPublic()), 200))
+
+  adminRoutes.get('/site-settings', async (c) =>
     c.json(successResponse(await runtime.getService().getPublic()), 200))
 
   adminRoutes.patch('/site-settings', async (c) => {

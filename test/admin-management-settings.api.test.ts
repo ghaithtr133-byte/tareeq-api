@@ -422,6 +422,13 @@ describe('SUPER_ADMIN account management and site settings', () => {
       data: { academyNameAr: null, contactEmail: null, updatedAt: null },
     })
 
+    expect((await app.request('/api/v1/admin/site-settings')).status).toBe(401)
+    expect((await request('/api/v1/admin/site-settings', 'admin')).status).toBe(403)
+    await expect((await request('/api/v1/admin/site-settings', 'super1')).json()).resolves.toMatchObject({
+      success: true,
+      data: { academyNameAr: null, contactEmail: null, updatedAt: null },
+    })
+
     expect((await request(
       '/api/v1/admin/site-settings',
       'admin',
@@ -512,7 +519,7 @@ describe('SUPER_ADMIN account management and site settings', () => {
     expect(JSON.stringify(errorLog.mock.calls)).not.toContain('Simulated audit write failure')
   })
 
-  it('documents exactly the four Task #9 operations without creation or deletion APIs', async () => {
+  it('documents exactly the five Task #9 operations without creation or deletion APIs', async () => {
     const response = await app.request('/openapi.json')
     const document = await response.json() as {
       paths: Record<string, Record<string, {
@@ -522,6 +529,7 @@ describe('SUPER_ADMIN account management and site settings', () => {
     expect(document.paths['/api/v1/admin/users']?.get?.security).toEqual([{ accessCookie: [] }])
     expect(document.paths['/api/v1/admin/users/{id}']?.patch?.security).toEqual([{ accessCookie: [] }])
     expect(document.paths['/api/v1/site-settings']?.get?.security).toBeUndefined()
+    expect(document.paths['/api/v1/admin/site-settings']?.get?.security).toEqual([{ accessCookie: [] }])
     expect(document.paths['/api/v1/admin/site-settings']?.patch?.security).toEqual([{ accessCookie: [] }])
     expect(document.paths['/api/v1/admin/users']?.post).toBeUndefined()
     expect(document.paths['/api/v1/admin/users/{id}']?.delete).toBeUndefined()

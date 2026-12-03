@@ -228,6 +228,7 @@ describe('administrative authentication', () => {
   it('updates only the authenticated active administrator name and returns a safe profile', async () => {
     const loginResponse = await login()
     const accessToken = getCookieValue(getSetCookies(loginResponse), ACCESS_COOKIE_NAME)
+    const refreshToken = getCookieValue(getSetCookies(loginResponse), REFRESH_COOKIE_NAME)
     const patch = async (body: unknown, token: string | null = accessToken ?? null) => app.request('/api/v1/auth/me', {
       method: 'PATCH',
       headers: {
@@ -256,6 +257,19 @@ describe('administrative authentication', () => {
     expect((await patch({ name: 'Anonymous' }, null)).status).toBe(401)
     expect((await repository.findAdminById(USER_ID))?.name).toBe('Updated Admin')
     expect((await repository.findAdminById(USER_ID))?.email).toBe(publicUser.email)
+    expect((await repository.findAdminById(USER_ID))?.authVersion).toBe(0)
+    expect(repository.getActiveSessionCount(USER_ID)).toBe(1)
+    expect((await app.request('/api/v1/auth/refresh', {
+      method: 'POST',
+      headers: {
+        Origin: ORIGIN,
+        Cookie: cookieHeader([REFRESH_COOKIE_NAME, refreshToken]),
+      },
+    })).status).toBe(200)
+
+    repository.setUserActive(USER_ID, false)
+    expect((await patch({ name: 'Inactive Admin' })).status).toBe(401)
+    expect((await repository.findAdminById(USER_ID))?.name).toBe('Updated Admin')
   })
 
   it('rotates refresh credentials and rejects reuse of the consumed credential', async () => {
@@ -730,6 +744,17 @@ describe('administrative authentication', () => {
       resourceId: USER_ID,
       metadata: { delivery: 'requested' },
     })
+
+    // The repository repeats the role/active check while it persists the
+    // challenge and audit event, so a stale authenticated request cannot
+    // initiate recovery after its actor is deactivated.
+    repository.setUserActive(SUPER_USER_ID, false)
+    await expect(service.initiatePasswordRecoveryForAdmin(
+      SUPER_USER_ID,
+      USER_ID,
+      'recovery-transactional-authorization-check',
+    )).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(recoveryEmails).toHaveLength(1)
   })
 
   it('enforces trusted origins, credentialed CORS, and preflight handling', async () => {

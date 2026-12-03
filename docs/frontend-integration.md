@@ -92,7 +92,7 @@ For real authenticated browser testing, use the shared-site production domains o
 
 `ADMIN` and `SUPER_ADMIN` have the same Content Management and FAQ-management permissions. Audit-log review, existing Admin-account management, About Us editing, site-settings updates, analytics reporting, and permanent submission deletion are SUPER_ADMIN-only. There is no Admin creation or deletion endpoint.
 
-The local generated OpenAPI contains exactly 148 operations:
+The local generated OpenAPI contains exactly 149 operations:
 
 | Group | Operations | Access |
 | --- | ---: | --- |
@@ -152,7 +152,7 @@ DELETE /admin/inquiries/{id}     # SUPER_ADMIN; JSON { "confirmation": "DELETE" 
 POST /admin/uploads/images
 GET  /admin/audit-logs
 GET  /admin/users                PATCH /admin/users/{id}
-GET  /site-settings              PATCH /admin/site-settings
+GET  /site-settings              GET  /admin/site-settings              PATCH /admin/site-settings
 GET  /about
 GET  /admin/about                PATCH /admin/about
 GET  /marketing/pages/{pageKey}/images
@@ -287,17 +287,23 @@ await adminApi.patch(`/admin/countries/${id}`, { status: 'PUBLISHED' })
 
 Admin detail and update routes use UUIDs, while public detail routes use slugs. The first publication sets `publishedAt`; later unpublish/archive transitions preserve it. Published slugs are immutable.
 
-### Request Article SEO suggestions
+### Final Article SEO suggestions
 
 ```ts
-const { data } = await adminApi.post(`/admin/articles/${articleId}/seo-suggestions`)
-// data.data is { seoTitleAr, seoDescriptionAr }; review it, then PATCH only
-// the editor-approved fields through the existing Article endpoint.
+const { data } = await adminApi.post('/admin/articles/seo-suggestions', {
+  titleAr: form.titleAr,
+  summaryAr: form.summaryAr,
+  bodyAr: form.bodyAr,
+  includeSlug: true, // CREATE only
+})
+// data.data is { seoTitleAr, seoDescriptionAr, slug? }. Use slug only when it
+// is present and valid; otherwise use the existing programmatic slug generator.
+// Include SEO and the selected slug explicitly in the following POST.
 ```
 
-Both ADMIN roles may request suggestions. The Backend sends only that Article’s Arabic title, summary, and body to Gemini; it does not persist any change. `GEMINI_DAILY_LIMIT` defaults to 100 durable project-wide requests per UTC day (maximum 500). For `429 GEMINI_DAILY_LIMIT_REACHED`, display `error.message` and retry at `error.details.resetAt`. For `429 GEMINI_PROVIDER_QUOTA_EXCEEDED`, display `error.message` and honor `error.details.retryAfterSeconds` only when supplied. Handle `503` when the service or configured model is unavailable.
+Both ADMIN roles may request suggestions. The unsaved endpoint sends only the final Arabic title, summary, and body to Gemini; it does not persist or read an Article. Set `includeSlug: true` only for CREATE to request one optional descriptive English slug in the same provider call. Missing or invalid suggested slugs are omitted without discarding valid SEO, so use the existing programmatic slug generator; suggested slugs are still subject to authoritative CREATE uniqueness checks. For EDIT, omit includeSlug: title, summary, and body changes regenerate SEO only and never change the slug. `GEMINI_DAILY_LIMIT` defaults to 100 durable project-wide requests per UTC day (maximum 500). For `429 GEMINI_DAILY_LIMIT_REACHED`, display `error.message` and retry at `error.details.resetAt`. For `429 GEMINI_PROVIDER_QUOTA_EXCEEDED`, display `error.message` and honor `error.details.retryAfterSeconds` only when supplied. Handle `503` when the service or configured model is unavailable. Do not invoke it for image-only, relationship-only, or status-only saves.
 
-### Request an Article body optimization suggestion
+### Legacy persisted Article suggestion endpoints
 
 ```ts
 const { data } = await adminApi.post(`/admin/articles/${articleId}/body-suggestions`)
@@ -307,7 +313,7 @@ const suggestion = data.data // { bodyAr: ArticleRichTextBlock[] }
 await adminApi.patch(`/admin/articles/${articleId}`, { bodyAr: suggestion.bodyAr })
 ```
 
-This endpoint sends only the existing Article Arabic title, summary, and `bodyAr` blocks to Gemini and never persists a suggestion. It shares the same durable project-wide UTC-day limit and `429` error contracts as SEO suggestions. A `413 BODY_SUGGESTION_SOURCE_TOO_LARGE` means the saved rich-text body cannot safely be sent. A `502 SEO_SUGGESTION_INVALID_RESPONSE` means Gemini returned incomplete/invalid structured content or omitted a source HTTP(S) link/media URL; keep the existing editor content unchanged and offer a manual retry. The response has only supported `ArticleRichTextBlock` values: `paragraph`, `heading2`, `heading3`, `bulleted-list`, `numbered-list`, or `quote`, each with non-empty `text`.
+These persisted-ID endpoints remain available for backward compatibility. The final Admin workflow exposes one optional optimization action and must use the unsaved unified `/admin/articles/content-suggestions` endpoint below instead. The same validation, quota, and safe-error rules apply.
 
 ### Request unified Article content suggestions
 
@@ -340,15 +346,18 @@ const seoSuggestion = await adminApi.post('/admin/articles/seo-suggestions', {
   titleAr: form.titleAr,
   summaryAr: form.summaryAr,
   bodyAr: form.bodyAr,
+  includeSlug: isCreating ? true : undefined,
 })
 // Save once later through the normal POST /admin/articles or PATCH /admin/articles/{id}.
 ```
 
 Both unsaved endpoints require only the current `titleAr`, `summaryAr`, and `bodyAr`; they do not require an Article ID or read/write any Article. Do not send slug, status, images, relationships, SEO fields, model settings, or extra fields. All three fields are required: title is 1–300 trimmed characters, summary is 1–20,000 trimmed characters, and body has 1–500 supported non-empty rich-text blocks. They are independent: SEO can run first, or immediately after locally accepting content changes. Each successful request consumes one shared UTC-day Gemini quota unit. On validation, size, provider, or quota errors, preserve current form values and let the editor retry or edit manually.
 
+If the editor explicitly selects the no-AI fallback after an SEO request fails, send only `seoMode: "deterministic"` with the normal Article CREATE/PATCH (do not send either SEO field). The Backend derives seoTitleAr from the final titleAr and seoDescriptionAr from the final summaryAr, strips markup, normalizes whitespace, and enforces the 120/320-character limits without Gemini or quota consumption. This fallback is never implicit. Do not combine seoMode with seoTitleAr or seoDescriptionAr.
+
 ### Final Article save lifecycle
 
-For normal Article CREATE and PATCH, the Dashboard may omit `seoTitleAr` and `seoDescriptionAr`. The Backend generates omitted values deterministically from `titleAr` and `summaryAr`: markup is removed, whitespace is normalized, and the existing 120-character title / 320-character description limits are applied. Valid explicit values from older clients remain supported. On PATCH, missing SEO is filled; values that exactly match the prior deterministic source are refreshed when title/summary changes, while custom or nonmatching values are preserved. A custom value identical to the deterministic value cannot be distinguished without provenance and is the conservative historical limitation.
+For normal Article CREATE and PATCH, the Backend never calls Gemini. CREATE flow: optionally accept content optimization, validate the final form, call SEO suggestions with `includeSlug: true`, use its valid optional slug or the existing programmatic slug generator, then send one CREATE with the selected slug and returned SEO fields. A `409 SLUG_CONFLICT` means the selected slug already exists; generate a new local slug and resubmit the same SEO fields without another suggestion request. After a Gemini failure, wait for explicit Retry, cancellation, or deterministic SEO fallback; fallback CREATE uses the programmatic slug and `seoMode: "deterministic"`. PATCH flow: compare titleAr, summaryAr, and bodyAr with the persisted snapshot; if any changed, request SEO without includeSlug and include both new values, otherwise omit SEO fields and seoMode. This includes body-only changes. Never regenerate the slug on EDIT. Deterministic mode replaces both prior custom, deterministic, or AI metadata using the final merged title and summary.
 
 Send a slug on CREATE as today. Before first publication, PATCH may change it. After an Article has a persisted `publishedAt`, a different slug always returns `409 PUBLISHED_SLUG_IMMUTABLE`, even if the Article is later DRAFT or ARCHIVED and even in a combined status/slug PATCH. Sending the unchanged slug is accepted. Do not rely on a title or SEO change to alter a slug.
 
@@ -357,6 +366,8 @@ If another editor saved the same Article after the Dashboard loaded it, a stale 
 ### Optional top-level manual ordering
 
 `ADMIN` and `SUPER_ADMIN` can retain a future drag-and-drop sequence through `PATCH /admin/{resource}/order`. Send `{ "orderedIds": ["uuid", "..."] }` containing the complete, unfiltered set of all non-archived records exactly once. The response is `{ success: true, data: { items: [{ id, manualOrder }] } }` in the persisted order. This optional manual order never changes public default list sorting. Fetch every page of the unfiltered Admin collection (maximum 50 per page), discard archived records locally, then submit the remaining complete set. `409 ORDER_SET_MISMATCH` means a record was added, archived, or otherwise changed while the editor was preparing the full set; refresh every page and retry. An empty array is valid only when no non-archived records exist. Never send only the current page or a filtered subset.
+
+Administrative list requests use the same activation chronology when `featured=true` and no explicit `sort` is supplied: `featuredAt DESC NULLS LAST, createdAt DESC, id ASC`. Other omitted-sort Admin lists remain `createdAt DESC, id ASC`; status filtering remains independent of this ordering.
 
 ### Guarded hard deletion — Phases A and B
 
@@ -368,7 +379,7 @@ If another editor saved the same Article after the Dashboard loaded it, a stale 
 
 Each impact item includes `resourceType`, `effect` (`DELETE`, `SET_NULL`, `UNLINK`, `PRESERVE`, `BLOCK`, or `UNKNOWN`), `count`, `relationshipPath`, up to five safe `sampleIds`, a stable `code`, `canConfirm`, and `blocked`. Render this as a review dialog before confirming; do not derive deletion effects in the browser. The full matrix is in [`hard-delete-phase-a.md`](./hard-delete-phase-a.md).
 
-Use Scalar for each resource's required fields and relationship rules. In particular, Universities require a Country, Scholarship relationships must be consistent, and publishing a Scholarship requires an HTTP(S) `officialSourceUrl`.
+Use Scalar for each resource's required fields and relationship rules. In particular, Universities require a Country and Scholarship relationships must be consistent. A Scholarship `officialSourceUrl` is optional for DRAFT and PUBLISHED records; omit it on PATCH to preserve it, send `null` to clear it, and send only a valid HTTP(S) URL when providing a value.
 
 ## Upload a Content Image
 
@@ -1013,7 +1024,7 @@ Admins use `GET`/`POST`/`PATCH .../order` at `/admin/countries/{countryId}/study
 
 The repository includes:
 
-- `docs/postman/tareeq-api.postman_collection.json` — all 148 operations.
+- `docs/postman/tareeq-api.postman_collection.json` — all 149 operations.
 - `docs/postman/tareeq-api.read-only-smoke.postman_collection.json` — Health plus five safe public list requests.
 - Local and Vercel Postman environments. The Vercel environment uses the production custom API and Admin origins.
 

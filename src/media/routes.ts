@@ -46,9 +46,9 @@ const parseForm = async (request: Request) => {
       'Content-Type must be multipart/form-data.',
     )
   }
-  let body: Record<string, string | File>
+  let form: FormData
   try {
-    body = await request.formData().then((form) => Object.fromEntries(form))
+    form = await request.formData()
   } catch {
     throw new ApiError(
       400,
@@ -57,6 +57,16 @@ const parseForm = async (request: Request) => {
       { fields: { _request: ['Provide valid multipart form data.'] } },
     )
   }
+  const duplicated = ['resource', 'file'].filter((field) => form.getAll(field).length > 1)
+  if (duplicated.length > 0) {
+    throw new ApiError(
+      400,
+      'VALIDATION_ERROR',
+      'The request contains invalid fields.',
+      { fields: Object.fromEntries(duplicated.map((field) => [field, ['Provide exactly one value.']])) },
+    )
+  }
+  const body = Object.fromEntries(form) as Record<string, string | File>
   const parsed = imageUploadFormSchema.safeParse(body)
   if (!parsed.success) throw validationError(parsed.error.issues)
   return parsed.data

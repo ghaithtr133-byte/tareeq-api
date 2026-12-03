@@ -39,8 +39,13 @@ export class InMemorySubmissionRepository implements SubmissionRepository, Email
   readonly adminUsers = new Map<string, { email: string; isActive: boolean }>()
   readonly emailNotifications: InMemoryEmailNotification[] = []
   private readonly rateLimits = new Map<string, number>()
+  private readonly forbiddenMutationActors = new Set<string>()
 
   constructor(readonly audit = new InMemoryAuditRepository()) {}
+
+  forbidMutationActor(actorAdminId: string) {
+    this.forbiddenMutationActors.add(actorAdminId)
+  }
 
   async consumeRateLimit(
     scope: 'applications' | 'inquiries',
@@ -177,11 +182,14 @@ export class InMemorySubmissionRepository implements SubmissionRepository, Email
     data: SubmissionUpdate,
     audit: AuditIntent,
   ) {
+    if (this.forbiddenMutationActors.has(audit.actorAdminId)) {
+      return { outcome: 'ACTOR_FORBIDDEN' as const }
+    }
     const record = await this.findApplication(id)
     if (!record) throw new Error('Missing in-memory application fixture.')
     await this.audit.append(audit, id)
     Object.assign(record, data, { updatedAt: new Date(record.updatedAt.getTime() + 1) })
-    return record
+    return { outcome: 'UPDATED' as const, record }
   }
 
   async updateInquiry(
@@ -189,14 +197,20 @@ export class InMemorySubmissionRepository implements SubmissionRepository, Email
     data: SubmissionUpdate,
     audit: AuditIntent,
   ) {
+    if (this.forbiddenMutationActors.has(audit.actorAdminId)) {
+      return { outcome: 'ACTOR_FORBIDDEN' as const }
+    }
     const record = await this.findInquiry(id)
     if (!record) throw new Error('Missing in-memory inquiry fixture.')
     await this.audit.append(audit, id)
     Object.assign(record, data, { updatedAt: new Date(record.updatedAt.getTime() + 1) })
-    return record
+    return { outcome: 'UPDATED' as const, record }
   }
 
   async deleteApplication(id: string, audit: AuditIntent) {
+    if (this.forbiddenMutationActors.has(audit.actorAdminId)) {
+      return { outcome: 'ACTOR_FORBIDDEN' as const }
+    }
     const index = this.applications.findIndex((record) => record.id === id)
     if (index < 0) return { outcome: 'NOT_FOUND' as const }
     const emailNotificationCount = this.emailNotifications.filter((notification) => notification.application?.id === id).length
@@ -212,6 +226,9 @@ export class InMemorySubmissionRepository implements SubmissionRepository, Email
   }
 
   async deleteInquiry(id: string, audit: AuditIntent) {
+    if (this.forbiddenMutationActors.has(audit.actorAdminId)) {
+      return { outcome: 'ACTOR_FORBIDDEN' as const }
+    }
     const index = this.inquiries.findIndex((record) => record.id === id)
     if (index < 0) return { outcome: 'NOT_FOUND' as const }
     const emailNotificationCount = this.emailNotifications.filter((notification) => notification.inquiry?.id === id).length

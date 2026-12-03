@@ -236,10 +236,11 @@ describe.runIf(shouldRun)('PostgreSQL confirmed content and submission deletion'
     const service = content.find(({ resource }) => resource === 'services')
     if (!service) throw new Error('Expected a Service fixture.')
     const contentRepository = new PrismaContentRepository()
+    await prisma.serviceDetailItem.create({ data: { serviceId: service.id, kind: 'STEP', titleAr: 'تبع اختبار أول', displayOrder: 0 } })
     const issued = await contentRepository.issueDeletionChallenge('services', service.id, actor.id, new Date(Date.now() + 60_000))
     expect(issued.outcome).toBe('ISSUED')
     if (issued.outcome !== 'ISSUED') throw new Error('Expected a deletion challenge.')
-    await prisma.serviceDetailItem.create({ data: { serviceId: service.id, kind: 'STEP', titleAr: 'تبع اختبار', displayOrder: 0 } })
+    await prisma.serviceDetailItem.create({ data: { serviceId: service.id, kind: 'STEP', titleAr: 'تبع اختبار ثان', displayOrder: 1 } })
     const stale = await contentRepository.confirmHardDelete('services', service.id, issued.challenge.id, actor.id, new Date())
     expect(stale.outcome).toBe('STALE')
     await expect(prisma.service.findUnique({ where: { id: service.id } })).resolves.not.toBeNull()
@@ -259,9 +260,20 @@ describe.runIf(shouldRun)('PostgreSQL confirmed content and submission deletion'
     expect(applicationNotifications).toBeGreaterThan(0)
     expect(inquiryNotifications).toBeGreaterThan(0)
 
-    await expect(submissions.deleteApplication(application.id, { ...audit('student_application.deleted', 'STUDENT_APPLICATION'), actorAdminId: randomUUID() })).rejects.toMatchObject({ code: 'P2003' })
+    const failingAudit = (action: string, resourceType: 'STUDENT_APPLICATION' | 'GENERAL_INQUIRY') => ({
+      ...audit(action, resourceType),
+      // The actor remains the valid, locked SUPER_ADMIN above. This invalid
+      // enum reaches the audit write after the submission and notifications
+      // have been deleted, so the transaction must roll those changes back.
+      resourceType: 'INVALID_AUDIT_RESOURCE_TYPE' as never,
+    })
+
+    await expect(submissions.deleteApplication(application.id, failingAudit('student_application.deleted', 'STUDENT_APPLICATION'))).rejects.toThrow()
     await expect(prisma.studentApplication.findUnique({ where: { id: application.id } })).resolves.not.toBeNull()
     expect(await prisma.emailNotification.count({ where: { applicationId: application.id } })).toBe(applicationNotifications)
+    await expect(submissions.deleteInquiry(inquiry.id, failingAudit('general_inquiry.deleted', 'GENERAL_INQUIRY'))).rejects.toThrow()
+    await expect(prisma.generalInquiry.findUnique({ where: { id: inquiry.id } })).resolves.not.toBeNull()
+    expect(await prisma.emailNotification.count({ where: { inquiryId: inquiry.id } })).toBe(inquiryNotifications)
 
     await expect(submissions.deleteApplication(application.id, audit('student_application.deleted', 'STUDENT_APPLICATION'))).resolves.toMatchObject({ outcome: 'DELETED', id: application.id })
     await expect(submissions.deleteInquiry(inquiry.id, audit('general_inquiry.deleted', 'GENERAL_INQUIRY'))).resolves.toMatchObject({ outcome: 'DELETED', id: inquiry.id })

@@ -225,6 +225,35 @@ describe('content management APIs', () => {
     expect(missingOfficialName.status).toBe(400)
   })
 
+  it('validates request-only deterministic Article SEO mode and updates University featured state safely', async () => {
+    const deterministic = await adminRequest('/api/v1/admin/articles', 'POST', {
+      titleAr: 'عنوان <strong>مقال</strong>', slug: 'deterministic-article-seo', summaryAr: 'ملخص &nbsp; واضح',
+      bodyAr: [{ type: 'paragraph', text: 'نص المقال' }], status: 'DRAFT', seoMode: 'deterministic',
+    })
+    expect(deterministic.status).toBe(201)
+    const deterministicBody = await deterministic.json() as { data: Record<string, unknown> }
+    expect(deterministicBody.data).toMatchObject({ seoTitleAr: 'عنوان مقال', seoDescriptionAr: 'ملخص واضح' })
+    expect(deterministicBody.data).not.toHaveProperty('seoMode')
+    const articleId = String(deterministicBody.data.id)
+
+    const withExplicitSeo = await adminRequest(`/api/v1/admin/articles/${articleId}`, 'PATCH', {
+      seoMode: 'deterministic', seoTitleAr: 'لا يجتمعان',
+    })
+    expect(withExplicitSeo.status).toBe(400)
+    await expect(withExplicitSeo.json()).resolves.toMatchObject({ error: { code: 'VALIDATION_ERROR' } })
+    expect((await adminRequest(`/api/v1/admin/articles/${articleId}`, 'PATCH', { seoMode: 'automatic' })).status).toBe(400)
+
+    const country = await createCountry({ nameAr: 'بلد اختبار التمييز', slug: 'university-feature-country', introductionAr: 'مقدمة', detailsAr: 'تفاصيل', status: 'DRAFT' })
+    const university = await adminRequest('/api/v1/admin/universities', 'POST', {
+      nameAr: 'جامعة اختبار التمييز', officialName: 'Featured Test University', slug: 'featured-test-university',
+      countryId: country.body.data.id, cityAr: 'مدينة', overviewAr: 'نظرة عامة', status: 'DRAFT',
+    })
+    const universityBody = await university.json() as { data: { id: string } }
+    const featured = await adminRequest(`/api/v1/admin/universities/${universityBody.data.id}`, 'PATCH', { featured: true })
+    expect(featured.status).toBe(200)
+    await expect(featured.json()).resolves.toMatchObject({ data: { featured: true, featuredAt: expect.any(String) } })
+  })
+
   it('rejects unauthenticated Admin access and accepts both approved roles', async () => {
     const unauthenticated = await app.request('/api/v1/admin/countries')
     expect(unauthenticated.status).toBe(401)
@@ -639,6 +668,80 @@ describe('content management APIs', () => {
     })
   })
 
+  it('keeps Scholarship source URLs optional across publication and validates supplied source values', async () => {
+    const publishedWithoutSource = await adminRequest('/api/v1/admin/scholarships', 'POST', {
+      titleAr: 'منحة منشورة بلا مصدر', slug: 'scholarship-published-without-source', studyLevel: 'BACHELORS', fundingType: 'FULL',
+      summaryAr: 'ملخص المنحة', requirementsAr: 'المتطلبات', descriptionAr: 'الوصف', status: 'PUBLISHED',
+    })
+    expect(publishedWithoutSource.status).toBe(201)
+    await expect(publishedWithoutSource.json()).resolves.toMatchObject({
+      data: { status: 'PUBLISHED' },
+    })
+
+    const draftWithoutSource = await adminRequest('/api/v1/admin/scholarships', 'POST', {
+      titleAr: 'منحة بلا مصدر', slug: 'scholarship-draft-without-source', studyLevel: 'BACHELORS', fundingType: 'FULL',
+      summaryAr: 'ملخص المنحة', requirementsAr: 'المتطلبات', descriptionAr: 'الوصف', status: 'DRAFT',
+    })
+    expect(draftWithoutSource.status).toBe(201)
+    const draftWithoutSourceId = (await draftWithoutSource.json() as { data: { id: string } }).data.id
+    const publishWithoutStoredSource = await adminRequest(`/api/v1/admin/scholarships/${draftWithoutSourceId}`, 'PATCH', { status: 'PUBLISHED' })
+    expect(publishWithoutStoredSource.status).toBe(200)
+    await expect(publishWithoutStoredSource.json()).resolves.toMatchObject({
+      data: { status: 'PUBLISHED' },
+    })
+
+    const draftWithSource = await adminRequest('/api/v1/admin/scholarships', 'POST', {
+      titleAr: 'منحة بمصدر', slug: 'scholarship-draft-with-source', studyLevel: 'BACHELORS', fundingType: 'FULL',
+      summaryAr: 'ملخص المنحة', requirementsAr: 'المتطلبات', descriptionAr: 'الوصف',
+      officialSourceUrl: 'https://example.edu/original-source', status: 'DRAFT',
+    })
+    expect(draftWithSource.status).toBe(201)
+    const draftWithSourceId = (await draftWithSource.json() as { data: { id: string } }).data.id
+
+    const statusOnlyPublication = await adminRequest(`/api/v1/admin/scholarships/${draftWithSourceId}`, 'PATCH', { status: 'PUBLISHED' })
+    expect(statusOnlyPublication.status).toBe(200)
+    await expect(statusOnlyPublication.json()).resolves.toMatchObject({
+      data: { status: 'PUBLISHED', officialSourceUrl: 'https://example.edu/original-source' },
+    })
+
+    const reportedPayload = await adminRequest(`/api/v1/admin/scholarships/${draftWithSourceId}`, 'PATCH', {
+      summaryAr: 'بيسبيبيسبي',
+      status: 'PUBLISHED',
+      officialSourceUrl: 'https://www.daad.de/en/studying-in-germany/scholarships/daad-scholarships/',
+    })
+    expect(reportedPayload.status).toBe(200)
+    await expect(reportedPayload.json()).resolves.toMatchObject({
+      data: {
+        status: 'PUBLISHED',
+        summaryAr: 'بيسبيبيسبي',
+        officialSourceUrl: 'https://www.daad.de/en/studying-in-germany/scholarships/daad-scholarships/',
+      },
+    })
+
+    const summaryOnly = await adminRequest(`/api/v1/admin/scholarships/${draftWithSourceId}`, 'PATCH', { summaryAr: 'ملخص محدث' })
+    expect(summaryOnly.status).toBe(200)
+    await expect(summaryOnly.json()).resolves.toMatchObject({
+      data: { status: 'PUBLISHED', officialSourceUrl: 'https://www.daad.de/en/studying-in-germany/scholarships/daad-scholarships/' },
+    })
+
+    const clearedSource = await adminRequest(`/api/v1/admin/scholarships/${draftWithSourceId}`, 'PATCH', { officialSourceUrl: null })
+    expect(clearedSource.status).toBe(200)
+    await expect(clearedSource.json()).resolves.toMatchObject({ data: { officialSourceUrl: null } })
+    const publishedWithoutSourceUpdate = await adminRequest(`/api/v1/admin/scholarships/${draftWithSourceId}`, 'PATCH', { summaryAr: 'ملخص محدث بلا مصدر' })
+    expect(publishedWithoutSourceUpdate.status).toBe(200)
+    await expect(publishedWithoutSourceUpdate.json()).resolves.toMatchObject({ data: { status: 'PUBLISHED', officialSourceUrl: null } })
+
+    const httpSource = await adminRequest(`/api/v1/admin/scholarships/${draftWithSourceId}`, 'PATCH', { officialSourceUrl: 'http://example.edu/source' })
+    expect(httpSource.status).toBe(200)
+    await expect(httpSource.json()).resolves.toMatchObject({ data: { officialSourceUrl: 'http://example.edu/source' } })
+    const emptySource = await adminRequest(`/api/v1/admin/scholarships/${draftWithSourceId}`, 'PATCH', { officialSourceUrl: '' })
+    expect(emptySource.status).toBe(400)
+    await expect(emptySource.json()).resolves.toMatchObject({ error: { code: 'VALIDATION_ERROR' } })
+    const invalidSource = await adminRequest(`/api/v1/admin/scholarships/${draftWithSourceId}`, 'PATCH', { officialSourceUrl: 'ftp://example.edu/source' })
+    expect(invalidSource.status).toBe(400)
+    await expect(invalidSource.json()).resolves.toMatchObject({ error: { code: 'VALIDATION_ERROR' } })
+  })
+
   it('derives a passed scholarship deadline as CLOSED without hiding or archiving it', async () => {
     const response = await adminRequest('/api/v1/admin/scholarships', 'POST', {
       titleAr: 'منحة مغلقة', slug: 'closed-scholarship', studyLevel: 'BACHELORS', fundingType: 'FULL',
@@ -879,14 +982,47 @@ describe('content management APIs', () => {
     expect(yesterday).toEqual(new Date('2026-11-13T10:00:00.000Z'))
     const featured = await (await app.request('/api/v1/scholarships?featured=true&limit=5')).json() as { data: { items: Array<{ id: string; featuredAt: string }> } }
     expect(featured.data.items.map(({ id }) => id)).toEqual([oldRecord.id, newerRecord.id])
+    const adminFeatured = await (await adminRequest('/api/v1/admin/scholarships?featured=true&limit=5')).json() as { data: { items: Array<{ id: string }> } }
+    expect(adminFeatured.data.items.map(({ id }) => id)).toEqual([oldRecord.id, newerRecord.id])
+    const staleSnapshot = await contentRepository.findById('scholarships', oldRecord.id)
+    expect(staleSnapshot).not.toBeNull()
     clock = new Date('2026-11-15T10:00:00.000Z')
     await contentService.update('scholarships', oldRecord.id, { titleAr: 'تحرير لا يغير التمييز' }, ADMIN_ID)
+    expect((await contentService.getAdmin('scholarships', oldRecord.id)).featuredAt).toEqual(today)
+    await expect(contentRepository.update('scholarships', oldRecord.id, {
+      featured: false,
+      featuredAt: null,
+      __expectedUpdatedAt: staleSnapshot!.updatedAt,
+    }, {
+      actorAdminId: ADMIN_ID,
+      action: 'content.scholarship.updated',
+      resourceType: 'SCHOLARSHIP',
+      metadata: { changedFields: ['featured'] },
+    })).rejects.toMatchObject({ status: 409, code: 'CONTENT_UPDATE_CONFLICT' })
     expect((await contentService.getAdmin('scholarships', oldRecord.id)).featuredAt).toEqual(today)
     await contentService.update('scholarships', oldRecord.id, { featured: false }, ADMIN_ID)
     expect((await contentService.getAdmin('scholarships', oldRecord.id)).featuredAt).toBeNull()
     clock = new Date('2026-11-16T10:00:00.000Z')
     await contentService.update('scholarships', oldRecord.id, { featured: true }, ADMIN_ID)
     expect((await contentService.getAdmin('scholarships', oldRecord.id)).featuredAt).toEqual(clock)
+  })
+
+  it('uses featured activation chronology for every public and Admin content collection', async () => {
+    for (const resource of ['countries', 'universities', 'scholarships', 'services', 'articles'] as const) {
+      const create = (suffix: string, featuredAt: Date, createdAt: Date) => contentRepository.create(resource, {
+        ...(resource === 'countries' || resource === 'universities'
+          ? { nameAr: `${resource}-${suffix}` }
+          : { titleAr: `${resource}-${suffix}` }),
+        slug: `${resource}-featured-${suffix}`,
+        status: 'PUBLISHED', publishedAt: createdAt, featured: true, featuredAt, createdAt,
+      }, { actorAdminId: ADMIN_ID, action: 'test.featured.created', resourceType: 'ARTICLE', metadata: {} })
+      const earlier = await create('earlier', new Date('2026-11-01T00:00:00.000Z'), new Date('2026-01-01T00:00:00.000Z'))
+      const later = await create('later', new Date('2026-11-02T00:00:00.000Z'), new Date('2026-01-02T00:00:00.000Z'))
+      for (const publicOnly of [true, false]) {
+        const result = await contentRepository.list(resource, { page: 1, limit: 10, featured: true }, publicOnly, clock)
+        expect(result.items.map(({ id }) => id)).toEqual([later.id, earlier.id])
+      }
+    }
   })
 
   it('returns five latest featured records and supports pagination-safe exclusion from a newest regular feed', async () => {

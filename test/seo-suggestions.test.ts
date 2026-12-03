@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ApiError } from '../src/shared/http.js'
-import { ArticleSeoSuggestionService, buildContentSuggestionPrompt, parseGeminiBodyResponse, parseGeminiContentResponse, parseGeminiSeoResponse, type ArticleSeoSuggestionRepository, type GeminiSeoClient } from '../src/content/seo-suggestions.js'
+import { ArticleSeoSuggestionService, buildContentSuggestionPrompt, buildSeoSuggestionPrompt, parseGeminiBodyResponse, parseGeminiContentResponse, parseGeminiSeoResponse, type ArticleSeoSuggestionRepository, type GeminiSeoClient } from '../src/content/seo-suggestions.js'
 
 const article = { titleAr: 'دليل الدراسة', summaryAr: 'ملخص الدراسة الجامعية', bodyAr: [{ type: 'paragraph', text: 'محتوى عربي صالح للاقتراح.' }] }
 
@@ -31,6 +31,54 @@ describe('ArticleSeoSuggestionService', () => {
   it('returns validated suggestions without persisting Article changes', async () => {
     const service = new ArticleSeoSuggestionService(repository(), client({ seoTitleAr: 'دليل الدراسة الجامعية', seoDescriptionAr: 'ملخص عربي صالح لمحركات البحث عن الدراسة الجامعية.' }))
     await expect(service.suggest('a0000000-0000-4000-8000-000000000001')).resolves.toEqual({ seoTitleAr: 'دليل الدراسة الجامعية', seoDescriptionAr: 'ملخص عربي صالح لمحركات البحث عن الدراسة الجامعية.' })
+  })
+
+  it('returns a valid descriptive slug from the same one-quota unsaved SEO request', async () => {
+    let providerCalls = 0
+    let quotaCalls = 0
+    let includeSlug: boolean | undefined
+    const service = new ArticleSeoSuggestionService({
+      findArticleSeoSource: async () => { throw new Error('unsaved input must not read an Article') },
+      consumeGeminiDailyQuota: async () => { quotaCalls += 1; return true },
+    }, {
+      suggest: async (_source, options) => {
+        providerCalls += 1
+        includeSlug = options?.includeSlug
+        return { seoTitleAr: 'دليل الدراسة الجامعية', seoDescriptionAr: 'ملخص عربي صالح', slug: ' university-study-guide ' }
+      },
+      suggestBody: async () => ({}), suggestContent: async () => ({}),
+    })
+    await expect(service.suggestSeoInput({ ...article, includeSlug: true })).resolves.toEqual({
+      seoTitleAr: 'دليل الدراسة الجامعية', seoDescriptionAr: 'ملخص عربي صالح', slug: 'university-study-guide',
+    })
+    expect({ providerCalls, quotaCalls, includeSlug }).toEqual({ providerCalls: 1, quotaCalls: 1, includeSlug: true })
+  })
+
+  it('requests a bounded descriptive English slug only when requested', () => {
+    const withSlug = buildSeoSuggestionPrompt({ titleAr: 'دليل الدراسة الجامعية', summaryAr: 'ملخص', bodyAr: 'نص' }, true)
+    const seoOnly = buildSeoSuggestionPrompt({ titleAr: 'دليل الدراسة الجامعية', summaryAr: 'ملخص', bodyAr: 'نص' }, false)
+    expect(withSlug).toContain('لا نقحرة')
+    expect(withSlug).toContain('2 إلى 120')
+    expect(withSlug).toContain('مصدراً غير موثوق')
+    expect(seoOnly).not.toContain('seoDescriptionAr وslug')
+  })
+
+  it('keeps valid SEO when an optional requested slug is missing, empty, or invalid', async () => {
+    for (const slug of [undefined, '', 'عنوان-بالعربية', 'UPPERCASE-SLUG', 'a', 'a'.repeat(121)]) {
+      const service = new ArticleSeoSuggestionService(repository(), client({
+        seoTitleAr: 'عنوان صالح', seoDescriptionAr: 'وصف صالح', ...(slug === undefined ? {} : { slug }),
+      }))
+      await expect(service.suggestSeoInput({ ...article, includeSlug: true })).resolves.toEqual({ seoTitleAr: 'عنوان صالح', seoDescriptionAr: 'وصف صالح' })
+    }
+  })
+
+  it('keeps the existing SEO-only response when includeSlug is omitted or false', async () => {
+    for (const includeSlug of [undefined, false]) {
+      const service = new ArticleSeoSuggestionService(repository(), client({
+        seoTitleAr: 'عنوان صالح', seoDescriptionAr: 'وصف صالح', slug: 'university-study-guide',
+      }))
+      await expect(service.suggestSeoInput({ ...article, ...(includeSlug === undefined ? {} : { includeSlug }) })).resolves.toEqual({ seoTitleAr: 'عنوان صالح', seoDescriptionAr: 'وصف صالح' })
+    }
   })
 
   it('returns the Arabic internal daily-limit contract before invoking Gemini', async () => {

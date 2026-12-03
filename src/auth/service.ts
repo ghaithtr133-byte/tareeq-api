@@ -275,6 +275,9 @@ export class AuthService {
       ...(actorAdminId ? { actorAdminId } : {}),
     }, now)
     if (!challenge) return
+    if ('outcome' in challenge) {
+      throw new ApiError(403, 'FORBIDDEN', 'SUPER_ADMIN access is required.')
+    }
 
     try {
       if (!this.passwordRecoveryEmailSender.available) throw new Error('Unavailable recovery sender.')

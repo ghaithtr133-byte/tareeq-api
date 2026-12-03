@@ -188,6 +188,18 @@ export class PrismaAuthRepository implements AuthRepository {
     const rateLimitExpiresAt = new Date(windowStartMs + PASSWORD_RECOVERY_RATE_WINDOW_MS)
 
     return getPrisma().$transaction(async (transaction) => {
+      if (input.actorAdminId) {
+        const actors = await transaction.$queryRaw<Array<{ role: string; isActive: boolean }>>`
+          SELECT "role", "isActive"
+          FROM "AdminUser"
+          WHERE "id" = ${input.actorAdminId}::uuid
+          FOR UPDATE
+        `
+        const actor = actors[0]
+        if (!actor?.isActive || actor.role !== 'SUPER_ADMIN') {
+          return { outcome: 'ACTOR_FORBIDDEN' as const }
+        }
+      }
       await transaction.passwordRecoveryRateLimit.deleteMany({
         where: { expiresAt: { lt: now } },
       })

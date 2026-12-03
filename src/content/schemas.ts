@@ -19,7 +19,7 @@ export const scholarshipOptionUpdateSchema = scholarshipOptionCreateSchema.omit(
 export const universityTypeSchema = z.enum(universityTypes).openapi('UniversityType')
 const nullableUniversityTypeSchema = z.enum(universityTypes).nullable()
 
-const slugSchema = z
+export const slugSchema = z
   .string()
   .trim()
   .min(2)
@@ -31,7 +31,13 @@ const optionalText = z.string().trim().min(1).max(20_000).optional()
 export const seoTitleArSchema = z.string().trim().min(1).max(120)
 export const seoDescriptionArSchema = z.string().trim().min(1).max(320)
 const webUrlSchema = z.url().max(2_048).refine(
-  (value) => ['http:', 'https:'].includes(new URL(value).protocol),
+  (value) => {
+    try {
+      return ['http:', 'https:'].includes(new URL(value).protocol)
+    } catch {
+      return false
+    }
+  },
   'Use an HTTP or HTTPS URL.',
 )
 const optionalUrl = webUrlSchema.optional()
@@ -194,6 +200,7 @@ const articleFields = {
     scholarshipIds: z.array(z.uuid()).max(50).superRefine((items, context) => {
       if (new Set(items).size !== items.length) context.addIssue({ code: 'custom', message: 'Duplicate Scholarship IDs are not allowed.' })
     }).optional(),
+    seoMode: z.literal('deterministic').optional().openapi({ description: 'Request-only explicit local SEO fallback. Cannot be combined with seoTitleAr or seoDescriptionAr and is never persisted.' }),
     ...commonCreateFields,
   }
 const articleAssociationRules = (value: { scholarshipId?: string | null | undefined; scholarshipIds?: string[] | undefined }, context: z.RefinementCtx) => {
@@ -204,10 +211,19 @@ const articleAssociationRules = (value: { scholarshipId?: string | null | undefi
   const consistent = value.scholarshipId === null ? ids.length === 0 : ids[0] === value.scholarshipId
   if (!consistent) context.addIssue({ code: 'custom', path: ['scholarshipIds'], message: 'When both fields are supplied, scholarshipId must equal the first scholarshipIds item; null requires an empty array.' })
 }
+const articleSeoModeRules = (value: { seoMode?: 'deterministic' | undefined; seoTitleAr?: unknown; seoDescriptionAr?: unknown }, context: z.RefinementCtx) => {
+  if (value.seoMode !== 'deterministic') return
+  if (Object.prototype.hasOwnProperty.call(value, 'seoTitleAr') || Object.prototype.hasOwnProperty.call(value, 'seoDescriptionAr')) {
+    context.addIssue({ code: 'custom', path: ['seoMode'], message: 'seoMode cannot be combined with explicit SEO metadata.' })
+  }
+}
 export const articleCreateSchema = z
   .object(articleFields)
   .strict()
-  .superRefine(articleAssociationRules)
+  .superRefine((value, context) => {
+    articleAssociationRules(value, context)
+    articleSeoModeRules(value, context)
+  })
   .openapi('ArticleCreateRequest')
 
 // PATCH must not inherit create-time defaults. In particular, a missing status
@@ -242,7 +258,10 @@ export const contentPatchSchemas = {
   services: nonEmptyPatch(serviceCreateSchema).openapi('ServicePatchRequest'),
   articles: z.object(articleFields).partial().extend(commonPatchOverrides).strict()
     .refine((value) => Object.keys(value).length > 0, { message: 'At least one field must be provided.' })
-    .superRefine(articleAssociationRules)
+    .superRefine((value, context) => {
+      articleAssociationRules(value, context)
+      articleSeoModeRules(value, context)
+    })
     .openapi('ArticlePatchRequest'),
 } as const
 
@@ -550,7 +569,7 @@ export const contentErrorResponses = {
     }),
   },
   409: {
-    description: 'The slug conflicts with an existing record, a published slug is immutable, or a stale concurrent Article update was rejected with `CONTENT_UPDATE_CONFLICT`; refresh and retry the latter.',
+    description: 'The slug conflicts with an existing record, a published slug is immutable, or a stale concurrent content update was rejected with `CONTENT_UPDATE_CONFLICT`; refresh and retry the latter.',
     content: errorContent({
       success: false,
       error: {

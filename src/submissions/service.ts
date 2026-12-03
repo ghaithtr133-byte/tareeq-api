@@ -104,7 +104,7 @@ export class SubmissionService {
   ) {
     const current = await this.getApplication(id)
     const statusChanged = input.status !== undefined && input.status !== current.status
-    return this.repository.updateApplication(id, input, {
+    const result = await this.repository.updateApplication(id, input, {
       actorAdminId,
       action: statusChanged
         ? 'student_application.status_changed'
@@ -118,6 +118,13 @@ export class SubmissionService {
           : {}),
       },
     })
+    if (result.outcome === 'ACTOR_FORBIDDEN') {
+      throw new ApiError(403, 'FORBIDDEN', 'Insufficient permissions.')
+    }
+    if (result.outcome === 'NOT_FOUND') {
+      throw new ApiError(404, 'APPLICATION_NOT_FOUND', 'Student application not found.')
+    }
+    return result.record
   }
 
   async updateInquiry(
@@ -127,7 +134,7 @@ export class SubmissionService {
   ) {
     const current = await this.getInquiry(id)
     const statusChanged = input.status !== undefined && input.status !== current.status
-    return this.repository.updateInquiry(id, input, {
+    const result = await this.repository.updateInquiry(id, input, {
       actorAdminId,
       action: statusChanged
         ? 'general_inquiry.status_changed'
@@ -141,6 +148,13 @@ export class SubmissionService {
           : {}),
       },
     })
+    if (result.outcome === 'ACTOR_FORBIDDEN') {
+      throw new ApiError(403, 'FORBIDDEN', 'Insufficient permissions.')
+    }
+    if (result.outcome === 'NOT_FOUND') {
+      throw new ApiError(404, 'INQUIRY_NOT_FOUND', 'General inquiry not found.')
+    }
+    return result.record
   }
 
   async deleteApplication(id: string, actorAdminId: string) {
@@ -150,6 +164,9 @@ export class SubmissionService {
       resourceType: 'STUDENT_APPLICATION',
       metadata: { deletionMode: 'SUPER_ADMIN_CONFIRMED' },
     })
+    if (result.outcome === 'ACTOR_FORBIDDEN') {
+      throw new ApiError(403, 'FORBIDDEN', 'SUPER_ADMIN permission is required.')
+    }
     if (result.outcome === 'NOT_FOUND') {
       throw new ApiError(404, 'APPLICATION_NOT_FOUND', 'Student application not found.')
     }
@@ -163,6 +180,9 @@ export class SubmissionService {
       resourceType: 'GENERAL_INQUIRY',
       metadata: { deletionMode: 'SUPER_ADMIN_CONFIRMED' },
     })
+    if (result.outcome === 'ACTOR_FORBIDDEN') {
+      throw new ApiError(403, 'FORBIDDEN', 'SUPER_ADMIN permission is required.')
+    }
     if (result.outcome === 'NOT_FOUND') {
       throw new ApiError(404, 'INQUIRY_NOT_FOUND', 'General inquiry not found.')
     }
