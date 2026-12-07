@@ -25,6 +25,8 @@ import {
   majorListQuerySchema,
   majorResponseSchema,
   programCreateSchema,
+  programFilterOptionsQuerySchema,
+  programFilterOptionsResponseSchema,
   programListQuerySchema,
   programUpdateSchema,
   publicProgramListResponseSchema,
@@ -36,7 +38,7 @@ import {
   universitySlugParamSchema,
 } from './schemas.js'
 import type { ProgramCreateInput, ProgramUpdateInput, AcademicMajorUpdateInput, CityUpdateInput } from './types.js'
-import type { CatalogListQuery, ProgramListQuery, UniversityDirectoryFilters } from './types.js'
+import type { CatalogListQuery, ProgramFilterOptionsQuery, ProgramListQuery, UniversityDirectoryFilters } from './types.js'
 
 const validationError = (issues: z.core.$ZodIssue[]) => {
   const fields: Record<string, string[]> = {}
@@ -105,8 +107,14 @@ export const createUniversityDirectoryRoutes = (runtime: UniversityDirectoryRunt
     responses: { 200: success(filterOptionsResponseSchema, { success: true, data: { majors: [{ ...majorExample, value: 'medicine', count: 2 }], studyLevels: [{ value: 'BACHELORS', count: 2 }], languages: [{ value: 'ENGLISH', count: 2 }], cities: [{ ...cityExample, value: 'bucharest', count: 1 }], universityTypes: [{ value: 'PUBLIC', count: 1 }] } }, 'Available filter options.'), 400: directoryErrorResponses[400] },
   })
   routes.openAPIRegistry.registerPath({
+    method: 'get', path: '/universities/{slug}/programs/filter-options', tags: ['Public — University Directory'], summary: 'List available filters for one University\'s published programs',
+    description: 'Returns bounded, distinct faculty and academic-major options from published programs belonging to the requested published University. `faculty` is an exact value returned in `faculties.items[].value` and narrows only the major options. Search applies to localized faculty and major names. Programs without faculty names never create an empty faculty option but still contribute their academic major.',
+    request: { params: universitySlugParamSchema, query: programFilterOptionsQuerySchema },
+    responses: { 200: success(programFilterOptionsResponseSchema, { success: true, data: { faculties: { items: [{ value: 'كلية الطب', nameAr: 'كلية الطب', nameEn: 'Faculty of Medicine' }], pagination }, majors: { items: [majorExample], pagination } } }, 'Published program filter options.'), 400: directoryErrorResponses[400], 404: directoryErrorResponses[404] },
+  })
+  routes.openAPIRegistry.registerPath({
     method: 'get', path: '/universities/{slug}/programs', tags: ['Public — University Directory'], summary: 'List published University programs',
-    description: 'Returns published programs for one published University. Supports localized program/major search, study-level, teaching-language, and faculty filters with deterministic pagination. Tuition is null when no verified schedule exists; historical academic-year schedules are preserved.',
+    description: 'Returns published programs for one published University. Supports localized program/major search, exact academicMajorId, study-level, teaching-language, and faculty filters with deterministic pagination. Tuition is null when no verified schedule exists; historical academic-year schedules are preserved.',
     request: { params: universitySlugParamSchema, query: programListQuerySchema },
     responses: { 200: success(publicProgramListResponseSchema, { success: true, data: { items: [{ ...programExample, universityId: undefined, academicMajorId: undefined, status: undefined, createdAt: undefined, updatedAt: undefined }], pagination } }, 'Published University programs.'), 400: directoryErrorResponses[400], 404: directoryErrorResponses[404] },
   })
@@ -173,6 +181,7 @@ export const createUniversityDirectoryRoutes = (runtime: UniversityDirectoryRunt
 
   publicRoutes.use('/universities/filter-options', publicReadCors(authRuntime))
   publicRoutes.use('/study-languages', publicReadCors(authRuntime))
+  publicRoutes.use('/universities/:slug/programs/filter-options', publicReadCors(authRuntime))
   publicRoutes.use('/universities/:slug/programs', publicReadCors(authRuntime))
   adminRoutes.use('*', authCors(authRuntime))
   adminRoutes.use('*', requireTrustedOrigin(authRuntime))
@@ -184,6 +193,11 @@ export const createUniversityDirectoryRoutes = (runtime: UniversityDirectoryRunt
     return c.json(successResponse(await runtime.getService().filterOptions(query as UniversityDirectoryFilters)), 200)
   })
   publicRoutes.get('/study-languages', async (c) => c.json(successResponse(await runtime.getService().listStudyLanguages(false)), 200))
+  publicRoutes.get('/universities/:slug/programs/filter-options', async (c) => {
+    const { slug } = parse(universitySlugParamSchema, { slug: c.req.param('slug') })
+    const query = parse(programFilterOptionsQuerySchema, queryObject(c.req.url))
+    return c.json(successResponse(await runtime.getService().listPublicProgramFilterOptions(slug, query as ProgramFilterOptionsQuery)), 200)
+  })
   publicRoutes.get('/universities/:slug/programs', async (c) => {
     const { slug } = parse(universitySlugParamSchema, { slug: c.req.param('slug') })
     const query = parse(programListQuerySchema, queryObject(c.req.url))

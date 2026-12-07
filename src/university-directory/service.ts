@@ -7,6 +7,7 @@ import type {
   CityUpdateInput,
   CatalogOption,
   ProgramCreateInput,
+  ProgramFilterOptionsQuery,
   ProgramListQuery,
   ProgramUpdateInput,
   UniversityDirectoryFilters,
@@ -57,6 +58,16 @@ export class UniversityDirectoryService {
     if (!universityId) throw new ApiError(404, 'CONTENT_NOT_FOUND', 'University not found.')
     const result = await this.repository.listPrograms(universityId, query, true)
     return this.paginated(result.items.map(publicProgram), result.total, query.page, query.limit)
+  }
+
+  async listPublicProgramFilterOptions(slug: string, query: ProgramFilterOptionsQuery) {
+    const universityId = await this.repository.resolvePublishedUniversity(slug)
+    if (!universityId) throw new ApiError(404, 'CONTENT_NOT_FOUND', 'University not found.')
+    const result = await this.repository.programFilterOptions(universityId, query)
+    return {
+      faculties: this.paginated(result.faculties.items, result.faculties.total, query.page, query.limit),
+      majors: this.paginated(result.majors.items, result.majors.total, query.page, query.limit),
+    }
   }
 
   async listAdminPrograms(universityId: string, query: ProgramListQuery) {
