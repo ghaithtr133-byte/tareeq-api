@@ -30,6 +30,7 @@ import {
   programListQuerySchema,
   programUpdateSchema,
   publicProgramListResponseSchema,
+  publicUniversityNotFoundResponse,
   studyLanguageCreateSchema,
   studyLanguageListResponseSchema,
   studyLanguageResponseSchema,
@@ -110,7 +111,7 @@ export const createUniversityDirectoryRoutes = (runtime: UniversityDirectoryRunt
     method: 'get', path: '/universities/{slug}/programs/filter-options', tags: ['Public — University Directory'], summary: 'List available filters for one University\'s published programs',
     description: 'Returns bounded, distinct faculty and academic-major options from published programs belonging to the requested published University. `faculty` is an exact value returned in `faculties.items[].value` and narrows only the major options. Search applies to localized faculty and major names. Programs without faculty names never create an empty faculty option but still contribute their academic major.',
     request: { params: universitySlugParamSchema, query: programFilterOptionsQuerySchema },
-    responses: { 200: success(programFilterOptionsResponseSchema, { success: true, data: { faculties: { items: [{ value: 'كلية الطب', nameAr: 'كلية الطب', nameEn: 'Faculty of Medicine' }], pagination }, majors: { items: [majorExample], pagination } } }, 'Published program filter options.'), 400: directoryErrorResponses[400], 404: directoryErrorResponses[404] },
+    responses: { 200: success(programFilterOptionsResponseSchema, { success: true, data: { faculties: { items: [{ value: 'كلية الطب', nameAr: 'كلية الطب', nameEn: 'Faculty of Medicine' }], pagination }, majors: { items: [majorExample], pagination } } }, 'Published program filter options.'), 400: directoryErrorResponses[400], 404: publicUniversityNotFoundResponse },
   })
   routes.openAPIRegistry.registerPath({
     method: 'get', path: '/universities/{slug}/programs', tags: ['Public — University Directory'], summary: 'List published University programs',

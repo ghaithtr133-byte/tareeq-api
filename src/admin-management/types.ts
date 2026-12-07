@@ -30,6 +30,17 @@ export type AdminAccountChange =
       isActive?: never
     }
 
+export type AdminAccountCreateInput = {
+  name: string
+  email: string
+  password: string
+  role: AdminRole
+}
+
+export type AdminAccountCreatePersistenceInput = Omit<AdminAccountCreateInput, 'password'> & {
+  passwordHash: string
+}
+
 export type AdminAccountUpdateResult =
   | { outcome: 'UPDATED'; account: AdminAccount }
   | {
@@ -43,8 +54,16 @@ export type AdminAccountUpdateResult =
         | 'UNCHANGED'
     }
 
+export type AdminAccountCreateResult =
+  | { outcome: 'CREATED'; account: AdminAccount }
+  | { outcome: 'ACTOR_FORBIDDEN' | 'EMAIL_ALREADY_EXISTS' }
+
 export interface AdminManagementRepository {
   list(query: AdminAccountListQuery): Promise<AdminAccountListResult>
+  create(
+    actorAdminId: string,
+    input: AdminAccountCreatePersistenceInput,
+  ): Promise<AdminAccountCreateResult>
   update(
     actorAdminId: string,
     targetAdminId: string,

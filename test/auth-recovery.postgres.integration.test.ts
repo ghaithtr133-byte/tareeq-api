@@ -292,4 +292,35 @@ describe.runIf(shouldRun)('PostgreSQL password recovery and session revocation',
     await getPrisma().adminUser.update({ where: { id: legacy.id }, data: { authVersion: { increment: 1 } } })
     await expect(service.authenticateAccessToken(legacyToken)).rejects.toMatchObject({ code: 'AUTHENTICATION_REQUIRED' })
   }, 30_000)
+
+  it('serializes SUPER_ADMIN account creation and persists account plus audit atomically', async () => {
+    const actor = await createAdmin('account-creator', 'SUPER_ADMIN')
+    const management = new PrismaAdminManagementRepository()
+    const email = `created-${runToken}@example.invalid`
+    const input = {
+      name: 'Created Integration Administrator',
+      email,
+      passwordHash: await hashPassword(replacementPassword),
+      role: 'ADMIN' as const,
+    }
+    const results = await Promise.all([
+      management.create(actor.id, input),
+      management.create(actor.id, input),
+    ])
+    expect(results.map(({ outcome }) => outcome).sort()).toEqual(['CREATED', 'EMAIL_ALREADY_EXISTS'])
+    const created = results.find((result) => result.outcome === 'CREATED')
+    if (!created || created.outcome !== 'CREATED') throw new Error('Expected exactly one created account.')
+    trackedUserIds.add(created.account.id)
+    await expect(getPrisma().adminUser.findUniqueOrThrow({ where: { id: created.account.id } })).resolves.toMatchObject({
+      email,
+      isActive: true,
+      authVersion: 0,
+    })
+    await expect(getPrisma().adminAuditLog.findFirst({ where: {
+      actorAdminId: actor.id,
+      action: 'admin_account.created',
+      resourceType: 'ADMIN_USER',
+      resourceId: created.account.id,
+    } })).resolves.toMatchObject({ metadata: { role: 'ADMIN' } })
+  }, remoteRecoveryScenarioTimeoutMs)
 })

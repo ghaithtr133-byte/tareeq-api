@@ -177,3 +177,8 @@ export const directoryErrorResponses = {
   409: { description: 'The slug or normalized program already exists.', content: errorContent('DIRECTORY_SLUG_OR_PROGRAM_CONFLICT', 'The slug or university program already exists.') },
   415: { description: 'Content-Type must be JSON.', content: errorContent('UNSUPPORTED_MEDIA_TYPE', 'Content-Type must be application/json.') },
 } as const
+
+export const publicUniversityNotFoundResponse = {
+  description: 'The requested published University was not found.',
+  content: errorContent('CONTENT_NOT_FOUND', 'University not found.'),
+} as const

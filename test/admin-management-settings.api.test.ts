@@ -5,7 +5,7 @@ import type { AdminManagementRuntime } from '../src/admin-management/runtime.js'
 import { AuditService } from '../src/audit/service.js'
 import type { AuditRuntime } from '../src/audit/runtime.js'
 import { ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME } from '../src/auth/constants.js'
-import { hashRefreshToken, signAccessToken } from '../src/auth/crypto.js'
+import { hashRefreshToken, signAccessToken, verifyPassword } from '../src/auth/crypto.js'
 import type { AuthRuntime } from '../src/auth/runtime.js'
 import { AuthService } from '../src/auth/service.js'
 import type { AdminRole } from '../src/auth/types.js'
@@ -151,6 +151,76 @@ describe('SUPER_ADMIN account management and site settings', () => {
     expect((await request('/api/v1/admin/users?sortBy=email&sortOrder=asc', 'super1')).status).toBe(200)
     expect((await request('/api/v1/admin/users?sortBy=email&sortOrder=desc', 'super1')).status).toBe(200)
     expect((await request('/api/v1/admin/users?sortBy=unsafe', 'super1')).status).toBe(400)
+  })
+
+  it('creates active ADMIN and SUPER_ADMIN accounts with safe normalized responses and Argon2id passwords', async () => {
+    for (const [role, suffix] of [['ADMIN', 'admin'], ['SUPER_ADMIN', 'super']] as const) {
+      const password = `Strong-${suffix}-Password123`
+      const response = await request('/api/v1/admin/users', 'super1', 'POST', {
+        name: `  New   ${suffix}  Administrator `,
+        email: `NEW.${suffix}@Example.Invalid`,
+        password,
+        role,
+      })
+      expect(response.status).toBe(201)
+      const body = await response.json() as { data: { id: string; name: string; email: string; role: string; isActive: boolean } }
+      expect(body.data).toMatchObject({ name: `New ${suffix} Administrator`, email: `new.${suffix}@example.invalid`, role, isActive: true })
+      expect(JSON.stringify(body)).not.toMatch(/password|hash|token|session/i)
+      const stored = authRepository.getUsers().find(({ id }) => id === body.data.id)
+      expect(stored).toBeDefined()
+      await expect(verifyPassword(stored!.passwordHash, password)).resolves.toBe(true)
+      expect(stored!.passwordHash).not.toBe(password)
+      const login = await app.request('/api/v1/auth/login', {
+        method: 'POST',
+        headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: body.data.email, password }),
+      })
+      expect(login.status).toBe(200)
+    }
+    const event = audit.events.at(-1)
+    expect(event).toMatchObject({ action: 'admin_account.created', resourceType: 'ADMIN_USER', metadata: { role: 'SUPER_ADMIN' } })
+    expect(JSON.stringify(event)).not.toMatch(/new\.super|Strong-|password|hash/i)
+  })
+
+  it('rejects anonymous, ADMIN, untrusted-origin, invalid, duplicate, and concurrent account creation attempts', async () => {
+    const input = { name: 'Created Admin', email: 'created@example.invalid', password: 'StrongPassword123', role: 'ADMIN' }
+    expect((await app.request('/api/v1/admin/users', {
+      method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json' }, body: JSON.stringify(input),
+    })).status).toBe(401)
+    expect((await request('/api/v1/admin/users', 'admin', 'POST', input)).status).toBe(403)
+    const csrf = await app.request('/api/v1/admin/users', {
+      method: 'POST',
+      headers: { Origin: 'https://untrusted.example', 'Content-Type': 'application/json', Cookie: `${ACCESS_COOKIE_NAME}=${superOneToken}` },
+      body: JSON.stringify(input),
+    })
+    expect(csrf.status).toBe(403)
+    for (const body of [
+      { ...input, password: 'weak' },
+      { ...input, role: 'OWNER' },
+      { ...input, isActive: false },
+    ]) expect((await request('/api/v1/admin/users', 'super1', 'POST', body)).status).toBe(400)
+
+    expect((await request('/api/v1/admin/users', 'super1', 'POST', input)).status).toBe(201)
+    expect((await request('/api/v1/admin/users', 'super1', 'POST', { ...input, email: 'CREATED@EXAMPLE.INVALID' })).status).toBe(409)
+    const concurrent = await Promise.all([
+      request('/api/v1/admin/users', 'super1', 'POST', { ...input, email: 'concurrent@example.invalid' }),
+      request('/api/v1/admin/users', 'super2', 'POST', { ...input, email: 'CONCURRENT@example.invalid' }),
+    ])
+    expect(concurrent.map(({ status }) => status).sort()).toEqual([201, 409])
+    expect(authRepository.getUsers().filter(({ email }) => email === 'concurrent@example.invalid')).toHaveLength(1)
+  })
+
+  it('rolls back a new account when its audit write fails', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    audit.failNextWrite = true
+    const response = await request('/api/v1/admin/users', 'super1', 'POST', {
+      name: 'Rollback Admin', email: 'rollback@example.invalid', password: 'StrongPassword123', role: 'ADMIN',
+    })
+    expect(response.status).toBe(500)
+    expect(authRepository.getUsers().some(({ email }) => email === 'rollback@example.invalid')).toBe(false)
+    expect(audit.events).toHaveLength(0)
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain('Simulated audit write failure')
+    errorLog.mockRestore()
   })
 
   it('changes roles and immediately uses the authoritative database role', async () => {
@@ -522,7 +592,7 @@ describe('SUPER_ADMIN account management and site settings', () => {
     expect(JSON.stringify(errorLog.mock.calls)).not.toContain('Simulated audit write failure')
   })
 
-  it('documents exactly the five Task #9 operations without creation or deletion APIs', async () => {
+  it('documents account creation without deletion APIs', async () => {
     const response = await app.request('/openapi.json')
     const document = await response.json() as {
       paths: Record<string, Record<string, {
@@ -530,11 +600,11 @@ describe('SUPER_ADMIN account management and site settings', () => {
       }>>
     }
     expect(document.paths['/api/v1/admin/users']?.get?.security).toEqual([{ accessCookie: [] }])
+    expect(document.paths['/api/v1/admin/users']?.post?.security).toEqual([{ accessCookie: [] }])
     expect(document.paths['/api/v1/admin/users/{id}']?.patch?.security).toEqual([{ accessCookie: [] }])
     expect(document.paths['/api/v1/site-settings']?.get?.security).toBeUndefined()
     expect(document.paths['/api/v1/admin/site-settings']?.get?.security).toEqual([{ accessCookie: [] }])
     expect(document.paths['/api/v1/admin/site-settings']?.patch?.security).toEqual([{ accessCookie: [] }])
-    expect(document.paths['/api/v1/admin/users']?.post).toBeUndefined()
     expect(document.paths['/api/v1/admin/users/{id}']?.delete).toBeUndefined()
     expect(document.paths['/api/v1/admin/site-settings']?.delete).toBeUndefined()
   })

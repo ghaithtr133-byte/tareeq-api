@@ -8,6 +8,7 @@ import { ApiError, successResponse } from '../shared/http.js'
 import type { AdminManagementRuntime } from './runtime.js'
 import {
   adminAccountIdParamSchema,
+  adminAccountCreateSchema,
   adminAccountListQuerySchema,
   adminAccountListResponseSchema,
   adminAccountResponseSchema,
@@ -15,6 +16,7 @@ import {
   adminManagementErrorResponses,
 } from './schemas.js'
 import type {
+  AdminAccountCreateInput,
   AdminAccountChange,
   AdminAccountListQuery,
 } from './types.js'
@@ -66,6 +68,30 @@ export const createAdminManagementRoutes = (
 ) => {
   const routes = new OpenAPIHono<AuthEnv>()
   const adminRoutes = new OpenAPIHono<AuthEnv>()
+
+  routes.openAPIRegistry.registerPath({
+    method: 'post',
+    path: '/admin/users',
+    tags: ['Admin — Account Management'],
+    summary: 'Create an administrator account',
+    description: 'Active SUPER_ADMIN only. Creates an active ADMIN or SUPER_ADMIN account with an Argon2id password hash and writes an atomic audit event. Passwords and hashes are never returned, emailed, or included in audit metadata.',
+    security: [{ accessCookie: [] }],
+    request: { body: { required: true, content: { 'application/json': {
+      schema: adminAccountCreateSchema,
+      example: { name: 'New Administrator', email: 'new.admin@example.invalid', password: 'StrongPassword123', role: 'ADMIN' },
+    } } } },
+    responses: {
+      201: { description: 'Safe created administrator account.', content: { 'application/json': {
+        schema: adminAccountResponseSchema,
+        example: { success: true, data: accountExample },
+      } } },
+      400: adminManagementErrorResponses[400],
+      401: adminManagementErrorResponses[401],
+      403: adminManagementErrorResponses[403],
+      409: adminManagementErrorResponses[409],
+      415: adminManagementErrorResponses[415],
+    },
+  })
 
   routes.openAPIRegistry.registerPath({
     method: 'get',
@@ -141,6 +167,14 @@ export const createAdminManagementRoutes = (
       queryObject(c.req.url),
     ) as AdminAccountListQuery
     return c.json(successResponse(await runtime.getService().list(query)), 200)
+  })
+
+  adminRoutes.post('/users', async (c) => {
+    const input = parse(adminAccountCreateSchema, await readJson(c.req.raw)) as AdminAccountCreateInput
+    return c.json(successResponse(await runtime.getService().create(
+      c.get('authClaims').userId,
+      input,
+    )), 201)
   })
 
   adminRoutes.patch('/users/:id', async (c) => {

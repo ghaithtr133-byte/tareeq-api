@@ -5,6 +5,8 @@ import type { AdminRole } from '../auth/types.js'
 import type {
   AdminAccount,
   AdminAccountChange,
+  AdminAccountCreatePersistenceInput,
+  AdminAccountCreateResult,
   AdminAccountListQuery,
   AdminAccountUpdateResult,
   AdminManagementRepository,
@@ -46,6 +48,55 @@ implements AdminManagementRepository {
       prisma.adminUser.count(),
     ])
     return { items: items.map(toAdminAccount), total }
+  }
+
+  async create(
+    actorAdminId: string,
+    input: AdminAccountCreatePersistenceInput,
+  ): Promise<AdminAccountCreateResult> {
+    try {
+      return await getPrisma().$transaction(async (transaction) => {
+        await acquireTransactionAdvisoryLock(transaction, ADMIN_MUTATION_LOCK)
+        const actors = await transaction.$queryRaw<Array<{ role: string; isActive: boolean }>>`
+          SELECT "role", "isActive"
+          FROM "AdminUser"
+          WHERE "id" = ${actorAdminId}::uuid
+          FOR UPDATE
+        `
+        const actor = actors[0]
+        if (!actor?.isActive || actor.role !== 'SUPER_ADMIN') return { outcome: 'ACTOR_FORBIDDEN' }
+
+        const existing = await transaction.adminUser.findUnique({
+          where: { email: input.email }, select: { id: true },
+        })
+        if (existing) return { outcome: 'EMAIL_ALREADY_EXISTS' }
+
+        const account = await transaction.adminUser.create({
+          data: {
+            name: input.name,
+            email: input.email,
+            passwordHash: input.passwordHash,
+            role: input.role,
+            isActive: true,
+          },
+        })
+        await transaction.adminAuditLog.create({
+          data: {
+            actorAdminId,
+            action: 'admin_account.created',
+            resourceType: 'ADMIN_USER',
+            resourceId: account.id,
+            metadata: { role: account.role } as Prisma.InputJsonValue,
+          },
+        })
+        return { outcome: 'CREATED', account: toAdminAccount(account) }
+      }, { maxWait: 15_000, timeout: 15_000 })
+    } catch (error) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+        return { outcome: 'EMAIL_ALREADY_EXISTS' }
+      }
+      throw error
+    }
   }
 
   async update(

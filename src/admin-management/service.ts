@@ -1,5 +1,7 @@
 import { ApiError } from '../shared/http.js'
+import { hashPassword } from '../auth/crypto.js'
 import type {
+  AdminAccountCreateInput,
   AdminAccountChange,
   AdminAccountListQuery,
   AdminManagementRepository,
@@ -24,6 +26,20 @@ export class AdminManagementService {
           : Math.ceil(result.total / query.limit),
       },
     }
+  }
+
+  async create(actorAdminId: string, input: AdminAccountCreateInput) {
+    const result = await this.repository.create(actorAdminId, {
+      name: input.name,
+      email: input.email,
+      passwordHash: await hashPassword(input.password),
+      role: input.role,
+    })
+    if (result.outcome === 'CREATED') return result.account
+    if (result.outcome === 'EMAIL_ALREADY_EXISTS') {
+      throw new ApiError(409, 'ADMIN_EMAIL_ALREADY_EXISTS', 'An administrator account already uses that email address.')
+    }
+    throw new ApiError(403, 'FORBIDDEN', 'Insufficient permissions.')
   }
 
   async update(

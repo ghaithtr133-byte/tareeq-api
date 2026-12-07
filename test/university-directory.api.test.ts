@@ -322,6 +322,11 @@ describe('University Programs and advanced directory filters', () => {
     await expect(exactMajor.json()).resolves.toMatchObject({ data: { items: [{ academicMajor: { id: engineeringId } }], pagination: { total: 1 } } })
     expect((await app.request('/api/v1/universities/bucharest-medical/programs?academicMajorId=not-a-uuid')).status).toBe(400)
     expect((await app.request('/api/v1/universities/draft-university/programs/filter-options')).status).toBe(404)
+    const document = await (await app.request('/openapi.json')).json() as {
+      paths: Record<string, Record<string, { responses?: Record<string, { content?: Record<string, { example?: unknown }> }> }>>
+    }
+    expect(document.paths['/api/v1/universities/{slug}/programs/filter-options']?.get?.responses?.['404']?.content?.['application/json']?.example)
+      .toMatchObject({ success: false, error: { code: 'CONTENT_NOT_FOUND' } })
   })
 
   it('returns self-excluding dynamic facets with distinct University counts', async () => {

@@ -1,5 +1,6 @@
 import { z } from '@hono/zod-openapi'
 
+import { normalizedEmailSchema, strongPasswordSchema } from '../auth/schemas.js'
 import { errorResponseSchema, successEnvelopeSchema } from '../shared/http.js'
 
 export const managedAdminRoleSchema = z
@@ -43,23 +44,26 @@ export const adminAccountIdParamSchema = z.object({
   }),
 })
 
+export const adminDisplayNameSchema = z.string().trim().min(1).max(200)
+  .transform((value) => value.replace(/\s+/g, ' '))
+  .openapi({
+    description: 'Administrator display name. Leading, trailing, and repeated whitespace is normalized.',
+    example: 'Admin Name',
+  })
+
+export const adminAccountCreateSchema = z.object({
+  name: adminDisplayNameSchema,
+  email: normalizedEmailSchema,
+  password: strongPasswordSchema,
+  role: managedAdminRoleSchema,
+}).strict().openapi('AdminAccountCreateRequest')
+
 export const adminAccountUpdateSchema = z.union([
   z.object({ isActive: z.boolean() }).strict(),
   z.object({ role: managedAdminRoleSchema }).strict(),
   z.object({
-    name: z.string().trim().min(1).max(200)
-      .transform((value) => value.replace(/\s+/g, ' '))
-      .optional()
-      .openapi({
-        description: 'Administrator display name. Leading, trailing, and repeated whitespace is normalized.',
-        example: 'Updated Admin Name',
-      }),
-    email: z.string().trim().toLowerCase().pipe(z.email().max(254))
-      .optional()
-      .openapi({
-        description: 'Administrator sign-in email. Input is trimmed and normalized to lowercase.',
-        example: 'updated.admin@example.invalid',
-      }),
+    name: adminDisplayNameSchema.optional(),
+    email: normalizedEmailSchema.optional(),
   }).strict().refine(
     (value) => value.name !== undefined || value.email !== undefined,
     { message: 'Provide at least one of name or email.' },

@@ -17,6 +17,7 @@ import {
 import type { AdminRecord } from '../../src/auth/types.js'
 import type {
   AdminAccountChange,
+  AdminAccountCreatePersistenceInput,
   AdminAccountListQuery,
   AdminManagementRepository,
 } from '../../src/admin-management/types.js'
@@ -340,6 +341,41 @@ export class InMemoryAuthRepository implements AuthRepository, AdminManagementRe
       })),
       total: records.length,
     }
+  }
+
+  async create(actorAdminId: string, input: AdminAccountCreatePersistenceInput) {
+    return this.withMutation(async () => {
+      const actor = this.users.get(actorAdminId)
+      if (!actor?.isActive || actor.role !== 'SUPER_ADMIN') return { outcome: 'ACTOR_FORBIDDEN' as const }
+      if (this.getUsers().some((user) => user.email.toLowerCase() === input.email.toLowerCase())) {
+        return { outcome: 'EMAIL_ALREADY_EXISTS' as const }
+      }
+      const id = crypto.randomUUID()
+      const account: AdminRecord = {
+        id,
+        name: input.name,
+        email: input.email,
+        passwordHash: input.passwordHash,
+        role: input.role,
+        isActive: true,
+        authVersion: 0,
+      }
+      this.users.set(id, account)
+      try {
+        await this.audit.append({
+          actorAdminId,
+          action: 'admin_account.created',
+          resourceType: 'ADMIN_USER',
+          metadata: { role: account.role },
+        }, id)
+      } catch (error) {
+        this.users.delete(id)
+        throw error
+      }
+      return { outcome: 'CREATED' as const, account: {
+        id: account.id, name: account.name, email: account.email, role: account.role, isActive: account.isActive,
+      } }
+    })
   }
 
   async update(

@@ -103,7 +103,7 @@ For real authenticated browser testing, use the shared-site production domains o
 | Upload an image for an existing content workflow | No | Yes | Yes |
 | Read or edit the singleton About Us page | Public: published only | No | Yes |
 | Read administrator audit logs | No | No | Yes |
-| List and change existing administrator roles/activation | No | No | Yes |
+| List, create, and change administrator roles/activation | No | No | Yes |
 | Read public site settings | Yes | Yes | Yes |
 | Update public site settings | No | No | Yes |
 | Send consent-approved anonymous analytics | Yes | Yes | Yes |
@@ -112,11 +112,12 @@ For real authenticated browser testing, use the shared-site production domains o
 | Create, edit, publish, archive, and reorder FAQs | No | Yes | Yes |
 | Read verified University programs, admission requirements, gallery, and dynamic filters | Yes | Yes | Yes |
 | Manage University programs, admission requirements, gallery, Majors, Cities, and University type | No | Yes | Yes |
-| Create or delete administrator accounts | No | No endpoint | No endpoint |
+| Create administrator accounts | No | No | Yes |
+| Delete administrator accounts | No | No endpoint | No endpoint |
 
-`ADMIN` and `SUPER_ADMIN` have the same Content Management and FAQ-management permissions. Audit-log review, existing Admin-account management, About Us editing, site-settings updates, analytics reporting, and permanent submission deletion are SUPER_ADMIN-only. There is no Admin creation or deletion endpoint.
+`ADMIN` and `SUPER_ADMIN` have the same Content Management and FAQ-management permissions. Audit-log review, Admin-account management, About Us editing, site-settings updates, analytics reporting, and permanent submission deletion are SUPER_ADMIN-only. SUPER_ADMIN can create accounts, but physical Admin-account deletion is not implemented.
 
-The local generated OpenAPI contains exactly 149 operations:
+The local generated OpenAPI contains exactly 151 operations:
 
 | Group | Operations | Access |
 | --- | ---: | --- |
@@ -128,7 +129,7 @@ The local generated OpenAPI contains exactly 149 operations:
 | Admin Submissions | 8 | List, UUID detail, workflow update, and SUPER_ADMIN-confirmed deletion |
 | Admin Media | 1 | Authenticated Cloudinary image upload |
 | Admin Audit Logs | 1 | SUPER_ADMIN-only read access |
-| Admin Account Management | 2 | SUPER_ADMIN-only list and update |
+| Admin Account Management | 3 | SUPER_ADMIN-only list, create, and update |
 | Public Site Settings | 1 | Public read |
 | Admin Site Settings | 1 | SUPER_ADMIN-only update |
 | Public About Us | 1 | Published singleton read |
@@ -175,7 +176,7 @@ DELETE /admin/inquiries/{id}     # SUPER_ADMIN; JSON { "confirmation": "DELETE" 
 
 POST /admin/uploads/images
 GET  /admin/audit-logs
-GET  /admin/users                PATCH /admin/users/{id}
+GET  /admin/users                POST /admin/users                PATCH /admin/users/{id}
 GET  /site-settings              GET  /admin/site-settings              PATCH /admin/site-settings
 GET  /about
 GET  /admin/about                PATCH /admin/about
@@ -831,6 +832,13 @@ const accounts = await adminApi.get('/admin/users', {
   params: { page: 1, limit: 20 },
 })
 
+await adminApi.post('/admin/users', {
+  name: 'New Administrator',
+  email: 'new.admin@example.invalid',
+  password: 'StrongPassword123',
+  role: 'ADMIN',
+})
+
 await adminApi.patch(`/admin/users/${targetAdminId}`, {
   isActive: false,
 })
@@ -845,7 +853,9 @@ await adminApi.patch(`/admin/users/${targetAdminId}`, {
 })
 ```
 
-Send exactly one update group per request: `isActive`, `role`, or one/both of `name` and `email`. Never combine identity fields with role or activation fields. Name whitespace is normalized; email is trimmed/lowercased and must be unique. `409 ADMIN_EMAIL_ALREADY_EXISTS` means another account already owns the email. The response exposes only `id`, `name`, `email`, `role`, and `isActive`. Never expect password hashes, session records, refresh credentials, or token material.
+`POST /admin/users` accepts exactly `{ name, email, password, role }` and returns HTTP `201` with only `{ id, name, email, role, isActive }`. Name whitespace is normalized; email is trimmed/lowercased and must be unique; password must be 12–128 characters with lowercase, uppercase, and numeric characters. A duplicate email returns `409 ADMIN_EMAIL_ALREADY_EXISTS`. Never render, cache, log, or expect a password, password hash, session record, refresh credential, or token in the response; no credential email is sent.
+
+Send exactly one update group per PATCH request: `isActive`, `role`, or one/both of `name` and `email`. Never combine identity fields with role or activation fields. Name whitespace is normalized; email is trimmed/lowercased and must be unique. `409 ADMIN_EMAIL_ALREADY_EXISTS` means another account already owns the email. The response exposes only `id`, `name`, `email`, `role`, and `isActive`.
 
 Self-deactivation and self-demotion return `409`. The Backend also preserves at least one active SUPER_ADMIN under concurrent requests. Deactivation revokes refresh sessions and advances the account security version, so access cookies issued before deactivation remain invalid even after a later reactivation. A role change also takes effect without waiting for the access JWT to expire. An identity-only email change does not revoke sessions because cookies identify the immutable account UUID; the new email is used at the next login and invalidates outstanding recovery challenges. Do not offer account deletion UI.
 
