@@ -94,8 +94,8 @@ export const countryCreateSchema = z
     introductionEn: optionalText,
     detailsAr: requiredArabicText,
     detailsEn: optionalText,
-    imageUrl: optionalUrl.openapi({ description: 'Optional for DRAFT Countries. Creating or transitioning to PUBLISHED requires at least one of imageUrl or imageAltAr.' }),
-    imageAltAr: z.string().trim().min(1).max(300).optional().openapi({ description: 'Optional for DRAFT Countries. Creating or transitioning to PUBLISHED requires at least one of imageUrl or imageAltAr.' }),
+    imageUrl: optionalUrl.openapi({ description: 'Optional in DRAFT. Creating or transitioning to PUBLISHED requires at least one of imageUrl or imageAltAr.' }),
+    imageAltAr: z.string().trim().min(1).max(300).optional().openapi({ description: 'Optional in DRAFT. Creating or transitioning to PUBLISHED requires at least one of imageUrl or imageAltAr.' }),
     imageAltEn: z.string().trim().min(1).max(300).optional(),
     overviewImageUrl: optionalNullableUrl,
     overviewImageAltAr: z.string().trim().min(1).max(300).nullable().optional(),
@@ -126,8 +126,8 @@ export const universityCreateSchema = z
     summaryAr: safeArabicRichText.nullable().optional(),
     overviewEn: optionalText,
     officialWebsite: optionalUrl,
-    imageUrl: optionalUrl,
-    imageAltAr: z.string().trim().min(1).max(300).optional(),
+    imageUrl: optionalUrl.openapi({ description: 'Optional in DRAFT. Creating or transitioning to PUBLISHED requires at least one of imageUrl or imageAltAr.' }),
+    imageAltAr: z.string().trim().min(1).max(300).optional().openapi({ description: 'Optional in DRAFT. Creating or transitioning to PUBLISHED requires at least one of imageUrl or imageAltAr.' }),
     imageAltEn: z.string().trim().min(1).max(300).optional(),
     logoUrl: optionalUrl,
     logoAltAr: z.string().trim().min(1).max(300).optional(),
@@ -150,8 +150,8 @@ export const scholarshipCreateSchema = z
     requirementsEn: optionalText,
     descriptionAr: safeArabicRichText,
     descriptionEn: optionalText,
-    imageUrl: optionalUrl,
-    imageAltAr: z.string().trim().min(1).max(300).optional(),
+    imageUrl: optionalUrl.openapi({ description: 'Optional in DRAFT. Creating or transitioning to PUBLISHED requires at least one of imageUrl or imageAltAr.' }),
+    imageAltAr: z.string().trim().min(1).max(300).optional().openapi({ description: 'Optional in DRAFT. Creating or transitioning to PUBLISHED requires at least one of imageUrl or imageAltAr.' }),
     imageAltEn: z.string().trim().min(1).max(300).optional(),
     verifiedDeadline: z.iso.datetime({ offset: true }).nullable().optional(),
     officialSourceUrl: webUrlSchema.nullable().optional(),
@@ -169,8 +169,8 @@ export const serviceCreateSchema = z
     summaryEn: optionalText,
     descriptionAr: requiredArabicText,
     descriptionEn: optionalText,
-    imageUrl: optionalUrl,
-    imageAltAr: z.string().trim().min(1).max(300).optional(),
+    imageUrl: optionalUrl.openapi({ description: 'Optional in DRAFT. Creating or transitioning to PUBLISHED requires at least one of imageUrl or imageAltAr.' }),
+    imageAltAr: z.string().trim().min(1).max(300).optional().openapi({ description: 'Optional in DRAFT. Creating or transitioning to PUBLISHED requires at least one of imageUrl or imageAltAr.' }),
     imageAltEn: z.string().trim().min(1).max(300).optional(),
     detailItems: z.array(serviceDetailInputSchema).max(100).superRefine((items, context) => {
       const ids = items.flatMap((item) => item.id ? [item.id] : [])
@@ -191,8 +191,8 @@ const articleFields = {
     summaryEn: optionalText,
     bodyAr: z.array(richTextBlockSchema).min(1).max(500),
     bodyEn: z.array(richTextBlockSchema).min(1).max(500).nullable().optional(),
-    coverImageUrl: optionalUrl,
-    coverImageAltAr: z.string().trim().min(1).max(300).optional(),
+    coverImageUrl: optionalUrl.openapi({ description: 'Optional in DRAFT. Creating or transitioning to PUBLISHED requires at least one of coverImageUrl or coverImageAltAr.' }),
+    coverImageAltAr: z.string().trim().min(1).max(300).optional().openapi({ description: 'Optional in DRAFT. Creating or transitioning to PUBLISHED requires at least one of coverImageUrl or coverImageAltAr.' }),
     coverImageAltEn: z.string().trim().min(1).max(300).optional(),
     countryId: z.uuid().nullable().optional(),
     universityId: z.uuid().nullable().optional(),
@@ -487,11 +487,11 @@ export const publicQuerySchemas = {
 } as const
 
 export const adminQuerySchemas = {
-  countries: queryFor('countries').extend({ status: publicationStatusSchema.optional().openapi({ description: 'Editorial publication status.' }) }),
-  universities: queryFor('universities').extend({ status: publicationStatusSchema.optional().openapi({ description: 'Editorial publication status.' }) }),
-  scholarships: queryFor('scholarships').extend({ status: publicationStatusSchema.optional().openapi({ description: 'Editorial publication status.' }) }),
-  services: queryFor('services').extend({ status: publicationStatusSchema.optional().openapi({ description: 'Editorial publication status.' }) }),
-  articles: queryFor('articles').extend({ status: publicationStatusSchema.optional().openapi({ description: 'Editorial publication status.' }) }),
+  countries: queryFor('countries').extend({ status: publicationStatusSchema.optional().openapi({ description: 'Editorial publication status.' }), sortBy: z.enum(['nameAr', 'status', 'featured', 'createdAt', 'updatedAt']).optional(), sortOrder: z.enum(['asc', 'desc']).optional() }),
+  universities: queryFor('universities').extend({ status: publicationStatusSchema.optional().openapi({ description: 'Editorial publication status.' }), sortBy: z.enum(['nameAr', 'officialName', 'status', 'featured', 'createdAt', 'updatedAt']).optional(), sortOrder: z.enum(['asc', 'desc']).optional() }),
+  scholarships: queryFor('scholarships').extend({ status: publicationStatusSchema.optional().openapi({ description: 'Editorial publication status.' }), sortBy: z.enum(['titleAr', 'status', 'applicationStatus', 'verifiedDeadline', 'featured', 'createdAt', 'updatedAt']).optional(), sortOrder: z.enum(['asc', 'desc']).optional() }),
+  services: queryFor('services').extend({ status: publicationStatusSchema.optional().openapi({ description: 'Editorial publication status.' }), sortBy: z.enum(['titleAr', 'status', 'featured', 'createdAt', 'updatedAt']).optional(), sortOrder: z.enum(['asc', 'desc']).optional() }),
+  articles: queryFor('articles').extend({ status: publicationStatusSchema.optional().openapi({ description: 'Editorial publication status.' }), sortBy: z.enum(['titleAr', 'status', 'featured', 'createdAt', 'updatedAt']).optional(), sortOrder: z.enum(['asc', 'desc']).optional() }),
 } as const
 
 export const uuidParamSchema = z.object({

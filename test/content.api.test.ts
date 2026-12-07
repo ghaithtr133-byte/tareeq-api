@@ -113,7 +113,7 @@ describe('content management APIs', () => {
   it('labels recognized published Scholarship facets and leaves unknown values unlabeled', async () => {
     const create = (slug: string, studyLevel: string, fundingType: string, status: 'DRAFT' | 'PUBLISHED' = 'PUBLISHED') => contentService.create('scholarships', {
       titleAr: slug, slug, studyLevel, fundingType, summaryAr: 'ملخص المنحة', requirementsAr: 'متطلبات', descriptionAr: 'وصف',
-      officialSourceUrl: 'https://example.invalid/source', status,
+      officialSourceUrl: 'https://example.invalid/source', imageAltAr: 'صورة المنحة', status,
     }, ADMIN_ID)
     await create('government-scholarship', 'ASSOCIATE_BACHELOR_MASTER_PHD', 'GOVERNMENT_FUNDED')
     await contentRepository.create('scholarships', {
@@ -445,7 +445,7 @@ describe('content management APIs', () => {
     const neitherBody = await neither.json() as { error: { code: string; message: string; details: { fields: Record<string, string[]> } } }
     expect(neitherBody.error.code).toBe('PUBLICATION_REQUIREMENTS_NOT_MET')
     expect(neitherBody.error.message).toContain('at least')
-    expect(Object.keys(neitherBody.error.details.fields)).toEqual(['_request'])
+    expect(Object.keys(neitherBody.error.details.fields).sort()).toEqual(['imageAltAr', 'imageUrl'])
 
     const cases = [
       { slug: 'country-published-image-only', imageUrl: 'https://example.invalid/country.webp' },
@@ -463,6 +463,43 @@ describe('content management APIs', () => {
     expect(storedDraft.status).toBe(201)
     const storedDraftId = (await storedDraft.json() as { data: { id: string } }).data.id
     await expect(adminRequest(`/api/v1/admin/countries/${storedDraftId}`, 'PATCH', { status: 'PUBLISHED' })).resolves.toMatchObject({ status: 200 })
+  })
+
+  it('applies the image-or-Arabic-alt publication matrix consistently to every top-level resource', async () => {
+    const parent = await contentService.create('countries', {
+      ...countryInput('publication-matrix-parent'), status: 'PUBLISHED',
+    }, ADMIN_ID)
+    const media = [
+      {},
+      { imageUrl: 'https://example.invalid/publication-matrix.webp' },
+      { imageAltAr: 'وصف عربي للصورة' },
+      { imageUrl: 'https://example.invalid/publication-matrix.webp', imageAltAr: 'وصف عربي للصورة' },
+    ] as const
+    const inputFor = (resource: 'countries' | 'universities' | 'scholarships' | 'services' | 'articles', slug: string, status: 'DRAFT' | 'PUBLISHED', fields: Record<string, string>) => {
+      const imageFields = resource === 'articles'
+        ? Object.fromEntries(Object.entries(fields).map(([key, value]) => [key === 'imageUrl' ? 'coverImageUrl' : 'coverImageAltAr', value]))
+        : fields
+      switch (resource) {
+        case 'countries': return { nameAr: `بلد ${slug}`, slug, introductionAr: 'مقدمة', detailsAr: 'تفاصيل', status, ...imageFields }
+        case 'universities': return { nameAr: `جامعة ${slug}`, officialName: `University ${slug}`, slug, countryId: parent.id, cityAr: 'مدينة', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', status, ...imageFields }
+        case 'scholarships': return { titleAr: `منحة ${slug}`, slug, studyLevel: 'BACHELORS', fundingType: 'FULL', summaryAr: 'ملخص المنحة', requirementsAr: 'متطلبات', descriptionAr: 'وصف', status, ...imageFields }
+        case 'services': return { titleAr: `خدمة ${slug}`, slug, summaryAr: 'ملخص', descriptionAr: 'وصف', status, ...imageFields }
+        case 'articles': return { titleAr: `مقال ${slug}`, slug, summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }], status, ...imageFields }
+      }
+    }
+    for (const resource of ['countries', 'universities', 'scholarships', 'services', 'articles'] as const) {
+      for (const [index, fields] of media.entries()) {
+        const suffix = `${resource}-publication-matrix-${index}`
+        await expect(contentService.create(resource, inputFor(resource, `${suffix}-draft`, 'DRAFT', fields), ADMIN_ID)).resolves.toMatchObject({ status: 'DRAFT' })
+        const direct = contentService.create(resource, inputFor(resource, `${suffix}-direct`, 'PUBLISHED', fields), ADMIN_ID)
+        if (index === 0) await expect(direct).rejects.toMatchObject({ code: 'PUBLICATION_REQUIREMENTS_NOT_MET' })
+        else await expect(direct).resolves.toMatchObject({ status: 'PUBLISHED' })
+        const persisted = await contentService.create(resource, inputFor(resource, `${suffix}-patch`, 'DRAFT', fields), ADMIN_ID)
+        const transition = contentService.update(resource, persisted.id, { status: 'PUBLISHED' }, ADMIN_ID)
+        if (index === 0) await expect(transition).rejects.toMatchObject({ code: 'PUBLICATION_REQUIREMENTS_NOT_MET' })
+        else await expect(transition).resolves.toMatchObject({ status: 'PUBLISHED' })
+      }
+    }
   })
 
   it('does not inject create-only defaults into any top-level content PATCH schema', () => {
@@ -488,19 +525,19 @@ describe('content management APIs', () => {
     }, ADMIN_ID)
     const university = await contentService.create('universities', {
       nameAr: 'جامعة حفظ الحالة', officialName: 'Status Preservation University', slug: 'status-preservation-university',
-      countryId: country.id, cityAr: 'مدينة', overviewAr: 'نظرة عامة', summaryAr: 'ملخص', status: 'PUBLISHED',
+      countryId: country.id, cityAr: 'مدينة', overviewAr: 'نظرة عامة', summaryAr: 'ملخص', imageAltAr: 'صورة الجامعة', status: 'PUBLISHED',
     }, ADMIN_ID)
     const scholarship = await contentService.create('scholarships', {
       titleAr: 'منحة حفظ الحالة', slug: 'status-preservation-scholarship', countryId: country.id, universityId: university.id,
       studyLevel: 'MASTERS', fundingType: 'FULL', summaryAr: 'ملخص', requirementsAr: 'متطلبات', descriptionAr: 'وصف',
-      officialSourceUrl: 'https://example.invalid/status-preservation', status: 'PUBLISHED',
+      officialSourceUrl: 'https://example.invalid/status-preservation', imageAltAr: 'صورة المنحة', status: 'PUBLISHED',
     }, ADMIN_ID)
     const service = await contentService.create('services', {
-      titleAr: 'خدمة حفظ الحالة', slug: 'status-preservation-service', summaryAr: 'ملخص', descriptionAr: 'وصف', status: 'PUBLISHED',
+      titleAr: 'خدمة حفظ الحالة', slug: 'status-preservation-service', summaryAr: 'ملخص', descriptionAr: 'وصف', imageAltAr: 'صورة الخدمة', status: 'PUBLISHED',
     }, ADMIN_ID)
     const article = await contentService.create('articles', {
       titleAr: 'مقال حفظ الحالة', slug: 'status-preservation-article', summaryAr: 'ملخص',
-      bodyAr: [{ type: 'paragraph', text: 'نص' }], status: 'PUBLISHED',
+      bodyAr: [{ type: 'paragraph', text: 'نص' }], coverImageAltAr: 'صورة المقال', status: 'PUBLISHED',
     }, ADMIN_ID)
     clock = new Date(FIXED_NOW.getTime() + 60_000)
     const targets = [
@@ -528,17 +565,17 @@ describe('content management APIs', () => {
     const scholarship = await contentService.create('scholarships', {
       titleAr: 'منحة روابط الحالة', slug: 'status-preservation-link-scholarship', countryId: country.id,
       studyLevel: 'MASTERS', fundingType: 'FULL', summaryAr: 'ملخص', requirementsAr: 'متطلبات', descriptionAr: 'وصف',
-      officialSourceUrl: 'https://example.invalid/status-preservation-link', status: 'PUBLISHED',
+      officialSourceUrl: 'https://example.invalid/status-preservation-link', imageAltAr: 'صورة المنحة', status: 'PUBLISHED',
     }, ADMIN_ID)
     const article = await contentService.create('articles', {
       titleAr: 'مقال روابط الحالة', slug: 'status-preservation-links-article', summaryAr: 'ملخص',
-      bodyAr: [{ type: 'paragraph', text: 'نص' }], status: 'PUBLISHED',
+      bodyAr: [{ type: 'paragraph', text: 'نص' }], coverImageAltAr: 'صورة المقال', status: 'PUBLISHED',
     }, ADMIN_ID)
     const publishedService = await contentService.create('services', {
-      titleAr: 'خدمة منشورة للحالة', slug: 'status-preservation-published-service', summaryAr: 'ملخص', descriptionAr: 'وصف', status: 'PUBLISHED',
+      titleAr: 'خدمة منشورة للحالة', slug: 'status-preservation-published-service', summaryAr: 'ملخص', descriptionAr: 'وصف', imageAltAr: 'صورة الخدمة', status: 'PUBLISHED',
     }, ADMIN_ID)
     const draftService = await contentService.create('services', {
-      titleAr: 'خدمة مسودة الحالة', slug: 'status-preservation-draft-service', summaryAr: 'ملخص', descriptionAr: 'وصف', status: 'DRAFT',
+      titleAr: 'خدمة مسودة الحالة', slug: 'status-preservation-draft-service', summaryAr: 'ملخص', descriptionAr: 'وصف', imageAltAr: 'صورة الخدمة', status: 'DRAFT',
     }, ADMIN_ID)
     const archivedService = await contentService.create('services', {
       titleAr: 'خدمة مؤرشفة الحالة', slug: 'status-preservation-archived-service', summaryAr: 'ملخص', descriptionAr: 'وصف', status: 'ARCHIVED',
@@ -585,7 +622,7 @@ describe('content management APIs', () => {
     const country = await createCountry({ ...countryInput(), status: 'PUBLISHED' })
     const university = await adminRequest('/api/v1/admin/universities', 'POST', {
       nameAr: 'جامعة برلين', officialName: 'Berlin University', slug: 'berlin-university',
-      countryId: country.body.data.id, cityAr: 'برلين', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', status: 'PUBLISHED',
+      countryId: country.body.data.id, cityAr: 'برلين', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', imageAltAr: 'صورة الجامعة', status: 'PUBLISHED',
     })
     expect(university.status).toBe(201)
     const publicResponse = await app.request('/api/v1/universities/berlin-university')
@@ -606,7 +643,7 @@ describe('content management APIs', () => {
     await expect(universityMissingSummary.json()).resolves.toMatchObject({
       error: { code: 'PUBLICATION_REQUIREMENTS_NOT_MET', details: { fields: { summaryAr: expect.any(Array) } } },
     })
-    expect((await adminRequest(`/api/v1/admin/universities/${universityId}`, 'PATCH', { summaryAr: 'ملخص الجامعة', status: 'PUBLISHED' })).status).toBe(200)
+    expect((await adminRequest(`/api/v1/admin/universities/${universityId}`, 'PATCH', { summaryAr: 'ملخص الجامعة', imageAltAr: 'صورة الجامعة', status: 'PUBLISHED' })).status).toBe(200)
 
     const scholarshipDraft = await adminRequest('/api/v1/admin/scholarships', 'POST', {
       titleAr: 'منحة مسودة الملخص', slug: 'summary-draft-scholarship', studyLevel: 'BACHELORS', fundingType: 'FULL',
@@ -615,7 +652,7 @@ describe('content management APIs', () => {
     expect(scholarshipDraft.status).toBe(201)
     const scholarshipId = (await scholarshipDraft.json() as { data: { id: string } }).data.id
     expect((await adminRequest(`/api/v1/admin/scholarships/${scholarshipId}`, 'PATCH', { status: 'PUBLISHED' })).status).toBe(400)
-    expect((await adminRequest(`/api/v1/admin/scholarships/${scholarshipId}`, 'PATCH', { summaryAr: 'ملخص المنحة', status: 'PUBLISHED' })).status).toBe(200)
+    expect((await adminRequest(`/api/v1/admin/scholarships/${scholarshipId}`, 'PATCH', { summaryAr: 'ملخص المنحة', imageAltAr: 'صورة المنحة', status: 'PUBLISHED' })).status).toBe(200)
 
     const directPublishedUniversity = await adminRequest('/api/v1/admin/universities', 'POST', {
       nameAr: 'جامعة دون ملخص', officialName: 'No Summary University', slug: 'no-summary-university',
@@ -653,7 +690,7 @@ describe('content management APIs', () => {
     const country = await createCountry({ ...countryInput(), countryCode: 'de', status: 'PUBLISHED' })
     const university = await adminRequest('/api/v1/admin/universities', 'POST', {
       nameAr: 'جامعة برلين', officialName: 'Berlin University', slug: 'berlin-logo-university', countryId: country.body.data.id,
-      cityAr: 'برلين', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', logoUrl: 'https://example.invalid/logo.webp', logoAltAr: 'شعار الجامعة', status: 'PUBLISHED',
+      cityAr: 'برلين', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', logoUrl: 'https://example.invalid/logo.webp', logoAltAr: 'شعار الجامعة', imageAltAr: 'صورة الجامعة', status: 'PUBLISHED',
     })
     expect(university.status).toBe(201)
     await expect((await app.request('/api/v1/universities/berlin-logo-university')).json()).resolves.toMatchObject({ data: { logoUrl: 'https://example.invalid/logo.webp', country: { countryCode: 'DE' } } })
@@ -665,7 +702,7 @@ describe('content management APIs', () => {
     const secondCountry = await createCountry({ ...countryInput('france'), nameAr: 'فرنسا', status: 'PUBLISHED' })
     const universityResponse = await adminRequest('/api/v1/admin/universities', 'POST', {
       nameAr: 'جامعة برلين', officialName: 'Berlin University', slug: 'berlin-university',
-      countryId: firstCountry.body.data.id, cityAr: 'برلين', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', status: 'PUBLISHED',
+      countryId: firstCountry.body.data.id, cityAr: 'برلين', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', imageAltAr: 'صورة الجامعة', status: 'PUBLISHED',
     })
     const university = await universityResponse.json() as { data: { id: string } }
     const base = {
@@ -701,7 +738,7 @@ describe('content management APIs', () => {
   it('keeps Scholarship source URLs optional across publication and validates supplied source values', async () => {
     const publishedWithoutSource = await adminRequest('/api/v1/admin/scholarships', 'POST', {
       titleAr: 'منحة منشورة بلا مصدر', slug: 'scholarship-published-without-source', studyLevel: 'BACHELORS', fundingType: 'FULL',
-      summaryAr: 'ملخص المنحة', requirementsAr: 'المتطلبات', descriptionAr: 'الوصف', status: 'PUBLISHED',
+      summaryAr: 'ملخص المنحة', requirementsAr: 'المتطلبات', descriptionAr: 'الوصف', imageAltAr: 'صورة المنحة', status: 'PUBLISHED',
     })
     expect(publishedWithoutSource.status).toBe(201)
     await expect(publishedWithoutSource.json()).resolves.toMatchObject({
@@ -710,7 +747,7 @@ describe('content management APIs', () => {
 
     const draftWithoutSource = await adminRequest('/api/v1/admin/scholarships', 'POST', {
       titleAr: 'منحة بلا مصدر', slug: 'scholarship-draft-without-source', studyLevel: 'BACHELORS', fundingType: 'FULL',
-      summaryAr: 'ملخص المنحة', requirementsAr: 'المتطلبات', descriptionAr: 'الوصف', status: 'DRAFT',
+      summaryAr: 'ملخص المنحة', requirementsAr: 'المتطلبات', descriptionAr: 'الوصف', imageAltAr: 'صورة المنحة', status: 'DRAFT',
     })
     expect(draftWithoutSource.status).toBe(201)
     const draftWithoutSourceId = (await draftWithoutSource.json() as { data: { id: string } }).data.id
@@ -723,7 +760,7 @@ describe('content management APIs', () => {
     const draftWithSource = await adminRequest('/api/v1/admin/scholarships', 'POST', {
       titleAr: 'منحة بمصدر', slug: 'scholarship-draft-with-source', studyLevel: 'BACHELORS', fundingType: 'FULL',
       summaryAr: 'ملخص المنحة', requirementsAr: 'المتطلبات', descriptionAr: 'الوصف',
-      officialSourceUrl: 'https://example.edu/original-source', status: 'DRAFT',
+      officialSourceUrl: 'https://example.edu/original-source', imageAltAr: 'صورة المنحة', status: 'DRAFT',
     })
     expect(draftWithSource.status).toBe(201)
     const draftWithSourceId = (await draftWithSource.json() as { data: { id: string } }).data.id
@@ -776,7 +813,7 @@ describe('content management APIs', () => {
     const response = await adminRequest('/api/v1/admin/scholarships', 'POST', {
       titleAr: 'منحة مغلقة', slug: 'closed-scholarship', studyLevel: 'BACHELORS', fundingType: 'FULL',
       summaryAr: 'ملخص المنحة', requirementsAr: 'المتطلبات', descriptionAr: 'الوصف', applicationStatus: 'OPEN',
-      verifiedDeadline: '2026-10-18T23:59:59.000Z', officialSourceUrl: 'https://example.edu/scholarship',
+      verifiedDeadline: '2026-10-18T23:59:59.000Z', officialSourceUrl: 'https://example.edu/scholarship', imageAltAr: 'صورة المنحة',
       status: 'PUBLISHED',
     })
     expect(response.status).toBe(201)
@@ -859,7 +896,7 @@ describe('content management APIs', () => {
     const country = await createCountry({ ...countryInput('romania'), status: 'PUBLISHED' })
     const universityResponse = await adminRequest('/api/v1/admin/universities', 'POST', {
       nameAr: 'جامعة بوخارست', officialName: 'Bucharest University', slug: 'bucharest-university',
-      countryId: country.body.data.id, cityAr: 'بوخارست', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', status: 'PUBLISHED',
+      countryId: country.body.data.id, cityAr: 'بوخارست', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', imageAltAr: 'صورة الجامعة', status: 'PUBLISHED',
     })
     const universityId = (await universityResponse.json() as { data: { id: string } }).data.id
     for (let index = 1; index <= 4; index += 1) {
@@ -867,7 +904,7 @@ describe('content management APIs', () => {
         titleAr: `منحة ${index}`, slug: `related-scholarship-${index}`, studyLevel: 'BACHELORS', fundingType: 'FULL',
         summaryAr: 'ملخص المنحة', requirementsAr: 'المتطلبات', descriptionAr: 'الوصف', countryId: country.body.data.id, universityId,
         applicationStatus: 'OPEN', ...(index === 1 ? { verifiedDeadline: '2026-10-01T00:00:00.000Z' } : {}),
-        officialSourceUrl: `https://example.edu/scholarships/${index}`, status: 'PUBLISHED',
+        officialSourceUrl: `https://example.edu/scholarships/${index}`, imageAltAr: 'صورة المنحة', status: 'PUBLISHED',
       })
       expect(response.status).toBe(201)
     }
@@ -888,7 +925,7 @@ describe('content management APIs', () => {
     const valid = await adminRequest('/api/v1/admin/articles', 'POST', {
       titleAr: 'مقال', slug: 'article', summaryAr: 'ملخص',
       bodyAr: [{ type: 'paragraph', text: 'نص آمن يعرض كنص عادي' }],
-      countryId: country.body.data.id, status: 'PUBLISHED',
+      countryId: country.body.data.id, coverImageAltAr: 'صورة المقال', status: 'PUBLISHED',
     })
     expect(valid.status).toBe(201)
     expect((await app.request('/api/v1/articles/article')).status).toBe(200)
@@ -902,7 +939,7 @@ describe('content management APIs', () => {
       const response = await adminRequest('/api/v1/admin/scholarships', 'POST', {
         titleAr: `منحة ${slug}`, slug, studyLevel: 'BACHELORS', fundingType: 'FULL', requirementsAr: 'متطلبات', descriptionAr: 'وصف',
         summaryAr: 'ملخص المنحة',
-        countryId: country.body.data.id, applicationStatus: 'OPEN', verifiedDeadline: deadline ?? null,
+        countryId: country.body.data.id, applicationStatus: 'OPEN', verifiedDeadline: deadline ?? null, imageAltAr: 'صورة المنحة',
         officialSourceUrl: status === 'PUBLISHED' ? `https://example.edu/${slug}` : null, status,
       })
       expect(response.status).toBe(201)
@@ -912,7 +949,7 @@ describe('content management APIs', () => {
     const closedId = await scholarship('closed-related', 'PUBLISHED', '2026-10-01T00:00:00.000Z')
     const draftId = await scholarship('draft-related', 'DRAFT')
     const archivedId = await scholarship('archived-related', 'ARCHIVED')
-    const base = { titleAr: 'مقال', summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }], status: 'PUBLISHED' }
+    const base = { titleAr: 'مقال', summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }], coverImageAltAr: 'صورة المقال', status: 'PUBLISHED' }
 
     const zero = await adminRequest('/api/v1/admin/articles', 'POST', { ...base, slug: 'zero-related' })
     expect(zero.status).toBe(201)
@@ -985,8 +1022,8 @@ describe('content management APIs', () => {
   })
 
   it('uses newest-created public defaults while preserving optional Admin manual reorder storage', async () => {
-    const first = await contentService.create('services', { titleAr: 'الأولى', slug: 'newest-first', summaryAr: 'ملخص', descriptionAr: 'وصف', status: 'PUBLISHED', createdAt: new Date('2026-01-01T00:00:00.000Z') }, ADMIN_ID)
-    const second = await contentService.create('services', { titleAr: 'الثانية', slug: 'newest-second', summaryAr: 'ملخص', descriptionAr: 'وصف', status: 'PUBLISHED', createdAt: new Date('2026-01-02T00:00:00.000Z') }, ADMIN_ID)
+    const first = await contentService.create('services', { titleAr: 'الأولى', slug: 'newest-first', summaryAr: 'ملخص', descriptionAr: 'وصف', imageAltAr: 'صورة الخدمة', status: 'PUBLISHED', createdAt: new Date('2026-01-01T00:00:00.000Z') }, ADMIN_ID)
+    const second = await contentService.create('services', { titleAr: 'الثانية', slug: 'newest-second', summaryAr: 'ملخص', descriptionAr: 'وصف', imageAltAr: 'صورة الخدمة', status: 'PUBLISHED', createdAt: new Date('2026-01-02T00:00:00.000Z') }, ADMIN_ID)
     const reordered = await (await adminRequest('/api/v1/admin/services/order', 'PATCH', { orderedIds: [first.id, second.id] })).json() as { data: { items: Array<{ id: string; manualOrder: number }> } }
     expect(reordered.data.items).toEqual([{ id: first.id, manualOrder: 0 }, { id: second.id, manualOrder: 1 }])
     const publicList = await (await app.request('/api/v1/services?limit=50')).json() as { data: { items: Array<{ id: string }> } }
@@ -998,7 +1035,7 @@ describe('content management APIs', () => {
 
   it('tracks feature activation separately from creation and preserves it through ordinary edits', async () => {
     const scholarship = (slug: string, createdAt: Date) => contentService.create('scholarships', {
-      titleAr: slug, slug, studyLevel: 'MASTERS', fundingType: 'FULL', summaryAr: 'ملخص المنحة', requirementsAr: 'متطلبات', descriptionAr: 'وصف', officialSourceUrl: `https://example.edu/${slug}`, status: 'PUBLISHED', createdAt,
+      titleAr: slug, slug, studyLevel: 'MASTERS', fundingType: 'FULL', summaryAr: 'ملخص المنحة', requirementsAr: 'متطلبات', descriptionAr: 'وصف', officialSourceUrl: `https://example.edu/${slug}`, imageAltAr: 'صورة المنحة', status: 'PUBLISHED', createdAt,
     }, ADMIN_ID)
     const oldRecord = await scholarship('old-featured-today', new Date('2026-01-01T00:00:00.000Z'))
     const newerRecord = await scholarship('newer-featured-yesterday', new Date('2026-02-01T00:00:00.000Z'))
@@ -1058,7 +1095,7 @@ describe('content management APIs', () => {
   it('returns five latest featured records and supports pagination-safe exclusion from a newest regular feed', async () => {
     const records = [] as Array<{ id: string }>
     for (let index = 0; index < 7; index += 1) {
-      const record = await contentService.create('articles', { titleAr: `مقال ${index}`, slug: `featured-article-${index}`, summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }], status: 'PUBLISHED', createdAt: new Date(`2026-01-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`) }, ADMIN_ID)
+      const record = await contentService.create('articles', { titleAr: `مقال ${index}`, slug: `featured-article-${index}`, summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }], coverImageAltAr: 'صورة المقال', status: 'PUBLISHED', createdAt: new Date(`2026-01-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`) }, ADMIN_ID)
       clock = new Date(`2026-11-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`)
       await contentService.update('articles', record.id, { featured: true }, ADMIN_ID)
       records.push(record)
@@ -1074,8 +1111,8 @@ describe('content management APIs', () => {
   })
 
   it('keeps featured=false separate and preserves explicit Scholarship deadline sorting', async () => {
-    const featured = await contentService.create('scholarships', { titleAr: 'مميزة', slug: 'featured-filter', studyLevel: 'MASTERS', fundingType: 'FULL', summaryAr: 'ملخص', requirementsAr: 'متطلبات', descriptionAr: 'وصف', officialSourceUrl: 'https://example.edu/featured-filter', featured: true, verifiedDeadline: '2030-01-01T00:00:00.000Z', status: 'PUBLISHED', createdAt: new Date('2026-01-01T00:00:00.000Z') }, ADMIN_ID)
-    const regular = await contentService.create('scholarships', { titleAr: 'عادية', slug: 'regular-filter', studyLevel: 'MASTERS', fundingType: 'FULL', summaryAr: 'ملخص', requirementsAr: 'متطلبات', descriptionAr: 'وصف', officialSourceUrl: 'https://example.edu/regular-filter', verifiedDeadline: '2027-01-01T00:00:00.000Z', status: 'PUBLISHED', createdAt: new Date('2026-02-01T00:00:00.000Z') }, ADMIN_ID)
+    const featured = await contentService.create('scholarships', { titleAr: 'مميزة', slug: 'featured-filter', studyLevel: 'MASTERS', fundingType: 'FULL', summaryAr: 'ملخص', requirementsAr: 'متطلبات', descriptionAr: 'وصف', officialSourceUrl: 'https://example.edu/featured-filter', imageAltAr: 'صورة المنحة', featured: true, verifiedDeadline: '2030-01-01T00:00:00.000Z', status: 'PUBLISHED', createdAt: new Date('2026-01-01T00:00:00.000Z') }, ADMIN_ID)
+    const regular = await contentService.create('scholarships', { titleAr: 'عادية', slug: 'regular-filter', studyLevel: 'MASTERS', fundingType: 'FULL', summaryAr: 'ملخص', requirementsAr: 'متطلبات', descriptionAr: 'وصف', officialSourceUrl: 'https://example.edu/regular-filter', imageAltAr: 'صورة المنحة', verifiedDeadline: '2027-01-01T00:00:00.000Z', status: 'PUBLISHED', createdAt: new Date('2026-02-01T00:00:00.000Z') }, ADMIN_ID)
     const all = await (await app.request('/api/v1/scholarships?limit=50')).json() as { data: { items: Array<{ id: string }> } }
     expect(all.data.items.map(({ id }) => id)).toEqual([regular.id, featured.id])
     const nonFeatured = await (await app.request('/api/v1/scholarships?featured=false&limit=50')).json() as { data: { items: Array<{ id: string }> } }
@@ -1109,7 +1146,7 @@ describe('content management APIs', () => {
     expect((await adminRequest('/api/v1/admin/services/22222222-2222-4222-8222-222222222222', 'DELETE')).status).toBe(404)
 
     const published = await contentService.create('services', {
-      titleAr: 'خدمة منشورة', slug: 'published-service', summaryAr: 'ملخص', descriptionAr: 'وصف', status: 'PUBLISHED',
+      titleAr: 'خدمة منشورة', slug: 'published-service', summaryAr: 'ملخص', descriptionAr: 'وصف', imageAltAr: 'صورة الخدمة', status: 'PUBLISHED',
     }, ADMIN_ID)
     const publishedDelete = await adminRequest(`/api/v1/admin/services/${published.id}`, 'DELETE')
     expect(publishedDelete.status).toBe(200)
@@ -1132,7 +1169,7 @@ describe('content management APIs', () => {
     }, ADMIN_ID)
     const linkedArticle = await contentService.create('articles', {
       titleAr: 'مقال مرتبط', slug: 'published-linked-article', summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }],
-      countryId: linkedCountry.id, universityId: linkedUniversity.id, scholarshipIds: [linkedScholarship.id], status: 'PUBLISHED',
+      countryId: linkedCountry.id, universityId: linkedUniversity.id, scholarshipIds: [linkedScholarship.id], coverImageAltAr: 'صورة المقال', status: 'PUBLISHED',
     }, ADMIN_ID)
     contentRepository.setDeletionImpact('articles', linkedArticle.id, [
       impactItem('ARTICLE_SCHOLARSHIP', 'UNLINK', 1, 'article.relatedScholarships', 'ARTICLE_SCHOLARSHIP_LINKS_UNLINK', { sampleIds: [linkedScholarship.id] }),
@@ -1211,7 +1248,7 @@ describe('content management APIs', () => {
 
   it('requires a fresh SUPER_ADMIN challenge before explicitly confirmed hard deletion', async () => {
     const confirmable = await contentService.create('services', {
-      titleAr: 'خدمة مؤكدة', slug: 'confirmed-service-delete', summaryAr: 'ملخص', descriptionAr: 'وصف', status: 'PUBLISHED',
+      titleAr: 'خدمة مؤكدة', slug: 'confirmed-service-delete', summaryAr: 'ملخص', descriptionAr: 'وصف', imageAltAr: 'صورة الخدمة', status: 'PUBLISHED',
     }, ADMIN_ID)
     contentRepository.setDeletionImpact('services', confirmable.id, [
       impactItem('SERVICE_DETAIL_ITEM', 'DELETE', 2, 'service.detailItems', 'SERVICE_DETAILS_EXPLICIT_DELETE'),
@@ -1268,7 +1305,7 @@ describe('content management APIs', () => {
       nameAr: 'بلد الجامعة', slug: 'university-delete-country', introductionAr: 'مقدمة', detailsAr: 'تفاصيل', imageUrl: 'https://example.invalid/university-country.webp', imageAltAr: 'صورة بلد الجامعة', status: 'PUBLISHED',
     }, ADMIN_ID)
     const university = await contentService.create('universities', {
-      nameAr: 'جامعة للحذف', officialName: 'Delete University', slug: 'confirmed-university-delete', countryId: universityParent.id, cityAr: 'مدينة', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', status: 'PUBLISHED',
+      nameAr: 'جامعة للحذف', officialName: 'Delete University', slug: 'confirmed-university-delete', countryId: universityParent.id, cityAr: 'مدينة', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', imageAltAr: 'صورة الجامعة', status: 'PUBLISHED',
     }, ADMIN_ID)
     contentRepository.setDeletionImpact('universities', university.id, [
       impactItem('UNIVERSITY_PROGRAM', 'DELETE', 1, 'university.programs', 'UNIVERSITY_PROGRAMS_EXPLICIT_DELETE'),
@@ -1279,7 +1316,7 @@ describe('content management APIs', () => {
     expect((await adminRequest(`/api/v1/admin/universities/${university.id}/hard-delete/confirm`, 'POST', { challengeId: universityChallenge }, 'SUPER_ADMIN')).status).toBe(200)
 
     const scholarship = await contentService.create('scholarships', {
-      titleAr: 'منحة للحذف', slug: 'confirmed-scholarship-delete', studyLevel: 'MASTERS', fundingType: 'FULL', summaryAr: 'ملخص المنحة', requirementsAr: 'متطلبات', descriptionAr: 'وصف', officialSourceUrl: 'https://example.invalid/confirmed-delete', status: 'PUBLISHED',
+      titleAr: 'منحة للحذف', slug: 'confirmed-scholarship-delete', studyLevel: 'MASTERS', fundingType: 'FULL', summaryAr: 'ملخص المنحة', requirementsAr: 'متطلبات', descriptionAr: 'وصف', officialSourceUrl: 'https://example.invalid/confirmed-delete', imageAltAr: 'صورة المنحة', status: 'PUBLISHED',
     }, ADMIN_ID)
     contentRepository.setDeletionImpact('scholarships', scholarship.id, [
       impactItem('SCHOLARSHIP_DETAIL_ITEM', 'DELETE', 1, 'scholarship.detailItems', 'SCHOLARSHIP_DETAILS_EXPLICIT_DELETE'),
@@ -1290,7 +1327,7 @@ describe('content management APIs', () => {
     expect((await adminRequest(`/api/v1/admin/scholarships/${scholarship.id}/hard-delete/confirm`, 'POST', { challengeId: scholarshipChallenge }, 'SUPER_ADMIN')).status).toBe(200)
 
     const article = await contentService.create('articles', {
-      titleAr: 'مقال للحذف', slug: 'confirmed-article-delete', summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }], status: 'PUBLISHED',
+      titleAr: 'مقال للحذف', slug: 'confirmed-article-delete', summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }], coverImageAltAr: 'صورة المقال', status: 'PUBLISHED',
     }, ADMIN_ID)
     contentRepository.setDeletionImpact('articles', article.id, [
       impactItem('ARTICLE_SCHOLARSHIP', 'UNLINK', 1, 'article.relatedScholarships', 'ARTICLE_SCHOLARSHIP_LINKS_UNLINK'),
@@ -1302,7 +1339,7 @@ describe('content management APIs', () => {
     ]))
 
     const stale = await contentService.create('services', {
-      titleAr: 'خدمة متغيرة', slug: 'stale-confirmed-service', summaryAr: 'ملخص', descriptionAr: 'وصف', status: 'PUBLISHED',
+      titleAr: 'خدمة متغيرة', slug: 'stale-confirmed-service', summaryAr: 'ملخص', descriptionAr: 'وصف', imageAltAr: 'صورة الخدمة', status: 'PUBLISHED',
     }, ADMIN_ID)
     contentRepository.setDeletionImpact('services', stale.id, [
       impactItem('SERVICE_DETAIL_ITEM', 'DELETE', 1, 'service.detailItems', 'SERVICE_DETAILS_EXPLICIT_DELETE'),
@@ -1330,7 +1367,7 @@ describe('content management APIs', () => {
     expect((await adminRequest(`/api/v1/admin/services/${expired.id}`)).status).toBe(200)
 
     const concurrent = await contentService.create('services', {
-      titleAr: 'خدمة متزامنة', slug: 'concurrent-confirmed-service', summaryAr: 'ملخص', descriptionAr: 'وصف', status: 'PUBLISHED',
+      titleAr: 'خدمة متزامنة', slug: 'concurrent-confirmed-service', summaryAr: 'ملخص', descriptionAr: 'وصف', imageAltAr: 'صورة الخدمة', status: 'PUBLISHED',
     }, ADMIN_ID)
     contentRepository.setDeletionImpact('services', concurrent.id, [
       impactItem('SERVICE_DETAIL_ITEM', 'DELETE', 1, 'service.detailItems', 'SERVICE_DETAILS_EXPLICIT_DELETE'),
@@ -1345,7 +1382,7 @@ describe('content management APIs', () => {
     expect((await adminRequest(`/api/v1/admin/services/${concurrent.id}`)).status).toBe(404)
 
     const rollback = await contentService.create('services', {
-      titleAr: 'خدمة تراجع', slug: 'confirmed-rollback-service', summaryAr: 'ملخص', descriptionAr: 'وصف', status: 'PUBLISHED',
+      titleAr: 'خدمة تراجع', slug: 'confirmed-rollback-service', summaryAr: 'ملخص', descriptionAr: 'وصف', imageAltAr: 'صورة الخدمة', status: 'PUBLISHED',
     }, ADMIN_ID)
     contentRepository.setDeletionImpact('services', rollback.id, [
       impactItem('SERVICE_DETAIL_ITEM', 'DELETE', 1, 'service.detailItems', 'SERVICE_DETAILS_EXPLICIT_DELETE'),

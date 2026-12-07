@@ -8,6 +8,7 @@ import {
 import { createEmailDispatchRoutes } from '../src/email/routes.js'
 import {
   EmailProviderError,
+  type AdminSubmissionDetailsLinks,
   type EmailMessage,
   type EmailProvider,
 } from '../src/email/types.js'
@@ -16,6 +17,10 @@ import { InMemorySubmissionRepository } from './helpers/in-memory-submission-rep
 
 const FIXED_NOW = new Date('2026-10-26T08:00:00.000Z')
 const JWT_SECRET = 'task-six-test-secret-longer-than-thirty-two-characters'
+const adminSubmissionDetailsLinks: AdminSubmissionDetailsLinks = {
+  applicationDetailsUrlTemplate: 'https://admin.example.invalid/applications/{id}',
+  inquiryDetailsUrlTemplate: 'https://admin.example.invalid/inquiries/{id}',
+}
 
 const applicationInput = (overrides: Record<string, unknown> = {}) => ({
   applicationType: 'SCHOLARSHIP_ASSISTANCE' as const,
@@ -82,7 +87,12 @@ describe('Task #6 email notifications', () => {
   })
 
   const serviceWith = (provider: EmailProvider) => {
-    const dispatcher = new EmailDispatcher(repository, provider, () => new Date(currentNow))
+    const dispatcher = new EmailDispatcher(
+      repository,
+      provider,
+      () => new Date(currentNow),
+      adminSubmissionDetailsLinks,
+    )
     return new SubmissionService(
       repository,
       JWT_SECRET,
@@ -91,7 +101,7 @@ describe('Task #6 email notifications', () => {
     )
   }
 
-  it('sends separate Arabic HTML and text application notifications to the student and active Admin only', async () => {
+  it('sends Arabic application details and a direct Dashboard link to active Admin recipients only', async () => {
     const provider = new MockEmailProvider()
     await serviceWith(provider).submitApplication(applicationInput(), 'application-client')
 
@@ -110,12 +120,22 @@ describe('Task #6 email notifications', () => {
 
     const admin = provider.calls.find(({ message }) => message.to === 'active-admin@example.invalid')
     expect(admin?.message.subject).toContain('طلب مساعدة طلابية جديد')
-    expect(admin?.message.html).not.toContain('student@example.invalid')
-    expect(admin?.message.text).not.toContain(applicationInput().message)
+    const application = repository.applications[0]!
+    const detailUrl = `https://admin.example.invalid/applications/${application.id}`
+    expect(admin?.message.html).toContain('أحمد محمد')
+    expect(admin?.message.html).toContain('mailto:student%40example.invalid')
+    expect(admin?.message.html).toContain(applicationInput().message)
+    expect(admin?.message.html).toContain(`href="${detailUrl}"`)
+    expect(admin?.message.html).toContain('target="_blank"')
+    expect(admin?.message.html).toContain('rel="noopener noreferrer"')
+    expect(admin?.message.html).not.toContain('معرّف السجل')
+    expect(admin?.message.text).toContain('البريد الإلكتروني: student@example.invalid')
+    expect(admin?.message.text).toContain(applicationInput().message)
+    expect(admin?.message.text).toContain(`عرض طلب التقديم: ${detailUrl}`)
     expect(repository.emailNotifications.every(({ state }) => state === 'SENT')).toBe(true)
   })
 
-  it('sends distinct inquiry notifications without exposing inquiry content to Admin email', async () => {
+  it('sends Arabic inquiry details and a direct Dashboard link to active Admin recipients only', async () => {
     const provider = new MockEmailProvider()
     await serviceWith(provider).submitInquiry(inquiryInput(), 'inquiry-client')
 
@@ -126,8 +146,19 @@ describe('Task #6 email notifications', () => {
     expect(student?.message.html).toContain('تم استلام استفسارك')
     expect(student?.message.text).toContain('استلمنا استفسارك')
     expect(admin?.message.subject).toContain('استفسار طلابي جديد')
-    expect(admin?.message.html).not.toContain('inquirer@example.invalid')
-    expect(admin?.message.text).not.toContain(inquiryInput().message)
+    const inquiry = repository.inquiries[0]!
+    const detailUrl = `https://admin.example.invalid/inquiries/${inquiry.id}`
+    expect(admin?.message.html).toContain('سارة أحمد')
+    expect(admin?.message.html).toContain('mailto:inquirer%40example.invalid')
+    expect(admin?.message.html).toContain(inquiryInput().message)
+    expect(admin?.message.html).toContain(`href="${detailUrl}"`)
+    expect(admin?.message.html).toContain('عرض الاستفسار')
+    expect(admin?.message.html).not.toContain('معرّف السجل')
+    expect(admin?.message.html).not.toContain('رقم الهاتف:')
+    expect(admin?.message.text).toContain('الموضوع: استفسار عن الخدمات')
+    expect(admin?.message.text).toContain(inquiryInput().message)
+    expect(admin?.message.text).toContain(`عرض الاستفسار: ${detailUrl}`)
+    expect(admin?.message.text).not.toContain('رقم الهاتف:')
   })
 
   it('escapes user-provided names in HTML templates', async () => {
@@ -139,6 +170,29 @@ describe('Task #6 email notifications', () => {
     const student = provider.calls.find(({ message }) => message.to === 'inquirer@example.invalid')
     expect(student?.message.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &amp; طالب')
     expect(student?.message.html).not.toContain('<script>')
+  })
+
+  it('escapes multiline Admin submission content and omits unavailable optional details', async () => {
+    const provider = new MockEmailProvider()
+    const message = 'السطر الأول\n<script>alert(1)</script> & تفاصيل'
+    await serviceWith(provider).submitApplication(applicationInput({
+      fullName: '<img src=x onerror=alert(1)>',
+      phone: null,
+      studyLevel: null,
+      intendedMajor: null,
+      message,
+    }), 'admin-content-escape-client')
+
+    const admin = provider.calls.find(({ message: email }) => email.to === 'active-admin@example.invalid')
+    expect(admin?.message.html).toContain('&lt;img src=x onerror=alert(1)&gt;')
+    expect(admin?.message.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt; &amp; تفاصيل')
+    expect(admin?.message.html).toContain('white-space:pre-wrap')
+    expect(admin?.message.html).not.toContain('<script>')
+    expect(admin?.message.html).not.toContain('رقم الهاتف:')
+    expect(admin?.message.html).not.toContain('المستوى الدراسي:')
+    expect(admin?.message.html).not.toContain('التخصص المرغوب:')
+    expect(admin?.message.text).toContain(message)
+    expect(admin?.message.text).not.toContain('رقم الهاتف:')
   })
 
   it('keeps intents pending when Resend configuration is missing', async () => {

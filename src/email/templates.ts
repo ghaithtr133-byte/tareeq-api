@@ -1,4 +1,8 @@
-import type { EmailMessage, EmailNotificationJob } from './types.js'
+import type {
+  AdminSubmissionDetailsLinks,
+  EmailMessage,
+  EmailNotificationJob,
+} from './types.js'
 
 const escapeHtml = (value: string) => value
   .replaceAll('&', '&amp;')
@@ -19,7 +23,7 @@ const layout = (heading: string, paragraphs: string[]) => `<!doctype html>
           <h1 style="margin:6px 0 0;font-size:22px">${heading}</h1>
         </td></tr>
         <tr><td style="padding:26px 28px;font-size:16px;line-height:1.9">
-          ${paragraphs.map((paragraph) => `<p style="margin:0 0 14px">${paragraph}</p>`).join('')}
+          ${paragraphs.filter(Boolean).map((paragraph) => `<p style="margin:0 0 14px">${paragraph}</p>`).join('')}
         </td></tr>
       </table>
     </td></tr>
@@ -29,6 +33,22 @@ const layout = (heading: string, paragraphs: string[]) => `<!doctype html>
 
 const applicationLabel = (type: 'UNIVERSITY_ADMISSION' | 'SCHOLARSHIP_ASSISTANCE') =>
   type === 'UNIVERSITY_ADMISSION' ? 'القبول الجامعي' : 'المساعدة في المنح الدراسية'
+
+const detailUrl = (template: string | undefined, id: string) =>
+  template?.replaceAll('{id}', encodeURIComponent(id))
+
+const mailtoLink = (email: string) => `<a href="mailto:${encodeURIComponent(email)}" dir="ltr" style="color:#0f4c81">${escapeHtml(email)}</a>`
+
+const optionalHtmlDetail = (label: string, value: string | null) =>
+  value ? `<p style="margin:0 0 8px"><strong>${label}:</strong> ${escapeHtml(value)}</p>` : ''
+
+const optionalTextDetail = (label: string, value: string | null) =>
+  value ? `${label}: ${value}` : null
+
+const messageHtml = (message: string) => `<div style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere">${escapeHtml(message)}</div>`
+
+const detailsLinkHtml = (url: string | undefined, label: string) =>
+  url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#102a43;color:#ffffff;padding:10px 16px;border-radius:6px;text-decoration:none">${label}</a>` : ''
 
 const applicationStudent = (job: EmailNotificationJob): EmailMessage => {
   if (!job.application) throw new Error('Application notification is missing its source record.')
@@ -48,19 +68,47 @@ const applicationStudent = (job: EmailNotificationJob): EmailMessage => {
   }
 }
 
-const applicationAdmin = (job: EmailNotificationJob): EmailMessage => {
+const applicationAdmin = (
+  job: EmailNotificationJob,
+  links: AdminSubmissionDetailsLinks,
+): EmailMessage => {
   if (!job.application) throw new Error('Application notification is missing its source record.')
-  const type = applicationLabel(job.application.applicationType)
-  const id = escapeHtml(job.application.id)
+  const { application } = job
+  const type = applicationLabel(application.applicationType)
+  const url = detailUrl(links.applicationDetailsUrlTemplate, application.id)
+  const details = [
+    `<p style="margin:0 0 8px"><strong>الاسم:</strong> ${escapeHtml(application.fullName)}</p>`,
+    `<p style="margin:0 0 8px"><strong>البريد الإلكتروني:</strong> ${mailtoLink(application.email)}</p>`,
+    `<p style="margin:0 0 8px"><strong>نوع الطلب:</strong> ${type}</p>`,
+    optionalHtmlDetail('رقم الهاتف', application.phone),
+    optionalHtmlDetail('المستوى الدراسي', application.studyLevel),
+    optionalHtmlDetail('التخصص المرغوب', application.intendedMajor),
+  ].filter(Boolean).join('')
+  const textDetails = [
+    `الاسم: ${application.fullName}`,
+    `البريد الإلكتروني: ${application.email}`,
+    `نوع الطلب: ${type}`,
+    optionalTextDetail('رقم الهاتف', application.phone),
+    optionalTextDetail('المستوى الدراسي', application.studyLevel),
+    optionalTextDetail('التخصص المرغوب', application.intendedMajor),
+  ].filter((value): value is string => value !== null)
   return {
     to: job.recipient,
     subject: 'طلب مساعدة طلابية جديد — أكاديمية طريق',
     html: layout('طلب مساعدة جديد', [
-      `تم استلام طلب جديد من نوع <strong>${type}</strong>.`,
-      `معرّف السجل: <span dir="ltr">${id}</span>`,
-      'راجع الطلب من لوحة الإدارة. لا يحتوي هذا الإشعار على بيانات الاتصال أو نص الرسالة.',
+      'تم استلام طلب مساعدة طلابية جديد.',
+      `<div style="margin:0 0 14px;border:1px solid #e3e8ef;border-radius:8px;padding:14px">${details}</div>`,
+      '<strong>تفاصيل الطلب:</strong>',
+      messageHtml(application.message),
+      detailsLinkHtml(url, 'عرض طلب التقديم'),
     ]),
-    text: `تم استلام طلب جديد من نوع ${type}.\nمعرّف السجل: ${job.application.id}\nراجع الطلب من لوحة الإدارة. لا يحتوي هذا الإشعار على بيانات الاتصال أو نص الرسالة.`,
+    text: [
+      'تم استلام طلب مساعدة طلابية جديد.',
+      ...textDetails,
+      'تفاصيل الطلب:',
+      application.message,
+      ...(url ? [`عرض طلب التقديم: ${url}`] : []),
+    ].join('\n'),
   }
 }
 
@@ -79,26 +127,55 @@ const inquiryStudent = (job: EmailNotificationJob): EmailMessage => {
   }
 }
 
-const inquiryAdmin = (job: EmailNotificationJob): EmailMessage => {
+const inquiryAdmin = (
+  job: EmailNotificationJob,
+  links: AdminSubmissionDetailsLinks,
+): EmailMessage => {
   if (!job.inquiry) throw new Error('Inquiry notification is missing its source record.')
-  const id = escapeHtml(job.inquiry.id)
+  const { inquiry } = job
+  const url = detailUrl(links.inquiryDetailsUrlTemplate, inquiry.id)
+  const details = [
+    `<p style="margin:0 0 8px"><strong>الاسم:</strong> ${escapeHtml(inquiry.fullName)}</p>`,
+    `<p style="margin:0 0 8px"><strong>البريد الإلكتروني:</strong> ${mailtoLink(inquiry.email)}</p>`,
+    '<p style="margin:0 0 8px"><strong>نوع الطلب:</strong> استفسار عام</p>',
+    `<p style="margin:0 0 8px"><strong>الموضوع:</strong> ${escapeHtml(inquiry.subject)}</p>`,
+    optionalHtmlDetail('رقم الهاتف', inquiry.phone),
+  ].filter(Boolean).join('')
+  const textDetails = [
+    `الاسم: ${inquiry.fullName}`,
+    `البريد الإلكتروني: ${inquiry.email}`,
+    'نوع الطلب: استفسار عام',
+    `الموضوع: ${inquiry.subject}`,
+    optionalTextDetail('رقم الهاتف', inquiry.phone),
+  ].filter((value): value is string => value !== null)
   return {
     to: job.recipient,
     subject: 'استفسار طلابي جديد — أكاديمية طريق',
     html: layout('استفسار جديد', [
       'تم استلام استفسار طلابي جديد.',
-      `معرّف السجل: <span dir="ltr">${id}</span>`,
-      'راجع الاستفسار من لوحة الإدارة. لا يحتوي هذا الإشعار على بيانات الاتصال أو نص الرسالة.',
+      `<div style="margin:0 0 14px;border:1px solid #e3e8ef;border-radius:8px;padding:14px">${details}</div>`,
+      '<strong>نص الاستفسار:</strong>',
+      messageHtml(inquiry.message),
+      detailsLinkHtml(url, 'عرض الاستفسار'),
     ]),
-    text: `تم استلام استفسار طلابي جديد.\nمعرّف السجل: ${job.inquiry.id}\nراجع الاستفسار من لوحة الإدارة. لا يحتوي هذا الإشعار على بيانات الاتصال أو نص الرسالة.`,
+    text: [
+      'تم استلام استفسار طلابي جديد.',
+      ...textDetails,
+      'نص الاستفسار:',
+      inquiry.message,
+      ...(url ? [`عرض الاستفسار: ${url}`] : []),
+    ].join('\n'),
   }
 }
 
-export const renderEmailNotification = (job: EmailNotificationJob): EmailMessage => {
+export const renderEmailNotification = (
+  job: EmailNotificationJob,
+  links: AdminSubmissionDetailsLinks = {},
+): EmailMessage => {
   switch (job.type) {
-    case 'APPLICATION_ADMIN': return applicationAdmin(job)
+    case 'APPLICATION_ADMIN': return applicationAdmin(job, links)
     case 'APPLICATION_STUDENT': return applicationStudent(job)
-    case 'INQUIRY_ADMIN': return inquiryAdmin(job)
+    case 'INQUIRY_ADMIN': return inquiryAdmin(job, links)
     case 'INQUIRY_STUDENT': return inquiryStudent(job)
   }
 }

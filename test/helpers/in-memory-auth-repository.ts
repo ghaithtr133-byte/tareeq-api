@@ -323,9 +323,12 @@ export class InMemoryAuthRepository implements AuthRepository, AdminManagementRe
   }
 
   async list(query: AdminAccountListQuery) {
-    const records = this.getUsers().sort(
-      (left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id),
-    )
+    const records = this.getUsers().sort((left, right) => {
+      if (!query.sortBy) return left.name.localeCompare(right.name) || left.id.localeCompare(right.id)
+      const direction = query.sortOrder === 'desc' ? -1 : 1
+      const result = String(left[query.sortBy]).localeCompare(String(right[query.sortBy]))
+      return result * direction || left.id.localeCompare(right.id)
+    })
     const offset = (query.page - 1) * query.limit
     return {
       items: records.slice(offset, offset + query.limit).map((user) => ({

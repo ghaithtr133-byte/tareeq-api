@@ -56,6 +56,8 @@ export type ContentListQuery = {
   universityCity?: string
   universityFeatured?: boolean
   sort?: string
+  sortBy?: string
+  sortOrder?: 'asc' | 'desc'
 }
 
 export type CityReference = { id: string; countryId: string; slug: string }

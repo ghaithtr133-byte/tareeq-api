@@ -53,13 +53,25 @@ export class InMemoryFaqRepository implements FaqRepository {
     const publishedParent = query.scope === 'GLOBAL' || (
       query.parentId !== null && this.parents.get(query.parentId)?.status === 'PUBLISHED'
     )
+    const compare = (left: FaqRecord, right: FaqRecord) => {
+      if (!publicOnly && query.sortBy) {
+        const direction = query.sortOrder === 'desc' ? -1 : 1
+        const leftValue = left[query.sortBy]
+        const rightValue = right[query.sortBy]
+        const result = leftValue instanceof Date && rightValue instanceof Date
+          ? leftValue.getTime() - rightValue.getTime()
+          : String(leftValue).localeCompare(String(rightValue), 'ar')
+        return result * direction || left.id.localeCompare(right.id)
+      }
+      return left.displayOrder - right.displayOrder || left.id.localeCompare(right.id)
+    }
     const matching = this.records
       .filter((record) =>
         parentKey(record) === parentKey(query) &&
         (!query.status || record.status === query.status) &&
         (!publicOnly || (publishedParent && record.status === 'PUBLISHED')),
       )
-      .sort((left, right) => left.displayOrder - right.displayOrder || left.id.localeCompare(right.id))
+      .sort(compare)
     const total = matching.length
     const offset = (query.page - 1) * query.limit
     return { items: matching.slice(offset, offset + query.limit).map((record) => ({ ...record })), total }

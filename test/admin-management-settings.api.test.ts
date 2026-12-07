@@ -148,6 +148,9 @@ describe('SUPER_ADMIN account management and site settings', () => {
       totalPages: 2,
     })
     expect(JSON.stringify(body)).not.toMatch(/password|token|hash|session/i)
+    expect((await request('/api/v1/admin/users?sortBy=email&sortOrder=asc', 'super1')).status).toBe(200)
+    expect((await request('/api/v1/admin/users?sortBy=email&sortOrder=desc', 'super1')).status).toBe(200)
+    expect((await request('/api/v1/admin/users?sortBy=unsafe', 'super1')).status).toBe(400)
   })
 
   it('changes roles and immediately uses the authoritative database role', async () => {

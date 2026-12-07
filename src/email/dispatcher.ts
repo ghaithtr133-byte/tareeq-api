@@ -5,6 +5,7 @@ import {
   type EmailDispatchTrigger,
   type EmailNotificationRepository,
   type EmailProvider,
+  type AdminSubmissionDetailsLinks,
 } from './types.js'
 
 const MAX_ATTEMPTS = 4
@@ -25,6 +26,7 @@ export class EmailDispatcher implements EmailDispatchTrigger {
     private readonly repository: EmailNotificationRepository,
     private readonly provider: EmailProvider,
     private readonly now: () => Date = () => new Date(),
+    private readonly submissionDetailsLinks: AdminSubmissionDetailsLinks = {},
   ) {}
 
   async dispatchPending(limit = 10) {
@@ -47,7 +49,7 @@ export class EmailDispatcher implements EmailDispatchTrigger {
       }
 
       try {
-        const message = renderEmailNotification(job)
+        const message = renderEmailNotification(job, this.submissionDetailsLinks)
         const result = await this.provider.send(message, job.idempotencyKey)
         await this.repository.markSent(job.id, result.providerMessageId, this.now())
         summary.sent += 1

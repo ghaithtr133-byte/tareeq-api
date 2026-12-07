@@ -256,6 +256,15 @@ export class InMemoryContentRepository implements ContentRepository {
       })
     }
     records.sort((left, right) => {
+      if (!publicOnly && query.sortBy) {
+        const leftValue = left[query.sortBy]
+        const rightValue = right[query.sortBy]
+        if (leftValue === null || leftValue === undefined) return rightValue === null || rightValue === undefined ? left.id.localeCompare(right.id) : 1
+        if (rightValue === null || rightValue === undefined) return -1
+        const comparable = (value: unknown) => value instanceof Date ? value.getTime() : typeof value === 'boolean' ? Number(value) : String(value)
+        const compared = comparable(leftValue) < comparable(rightValue) ? -1 : comparable(leftValue) > comparable(rightValue) ? 1 : 0
+        return (query.sortOrder === 'desc' ? -compared : compared) || left.id.localeCompare(right.id)
+      }
       if (query.sort === 'manual') {
         return Number(left.manualOrder ?? 0) - Number(right.manualOrder ?? 0) || right.createdAt.getTime() - left.createdAt.getTime() || left.id.localeCompare(right.id)
       }

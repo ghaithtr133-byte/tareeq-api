@@ -355,11 +355,13 @@ describe('student applications and inquiries APIs', () => {
   it('lists, filters, sorts, paginates, reads, and updates private workflow fields', async () => {
     await submit('/api/v1/applications', applicationInput({
       applicationType: 'UNIVERSITY_ADMISSION',
+      fullName: 'أحمد',
     }))
     await submit('/api/v1/applications', applicationInput({
       applicationType: 'SCHOLARSHIP_ASSISTANCE',
       countryId: null,
       universityId: null,
+      fullName: 'زينب',
     }))
     const first = repository.applications[0]
     const second = repository.applications[1]
@@ -376,6 +378,12 @@ describe('student applications and inquiries APIs', () => {
     expect(filtered.status).toBe(200)
     expect(filteredBody.data.items.map(({ id }) => id)).toEqual([second.id])
     expect(filteredBody.data.pagination).toEqual({ page: 1, limit: 1, total: 1, totalPages: 1 })
+
+    const ascending = await adminRequest('/api/v1/admin/applications?sortBy=fullName&sortOrder=asc&limit=1&page=1')
+    const descending = await adminRequest('/api/v1/admin/applications?sortBy=fullName&sortOrder=desc&limit=1&page=1')
+    await expect(ascending.json()).resolves.toMatchObject({ data: { items: [{ id: first.id }], pagination: { total: 2, totalPages: 2 } } })
+    await expect(descending.json()).resolves.toMatchObject({ data: { items: [{ id: second.id }] } })
+    expect((await adminRequest('/api/v1/admin/applications?sortBy=unsafe')).status).toBe(400)
 
     const updated = await adminRequest(
       `/api/v1/admin/applications/${second.id}/status`,
@@ -403,6 +411,7 @@ describe('student applications and inquiries APIs', () => {
 
   it('manages inquiry workflow and rejects invalid admin parameters or empty updates', async () => {
     await submit('/api/v1/inquiries', inquiryInput())
+    await submit('/api/v1/inquiries', inquiryInput({ fullName: 'أحمد', subject: 'ألف' }))
     const inquiry = repository.inquiries[0]
     if (!inquiry) throw new Error('Missing inquiry fixture.')
 
@@ -422,6 +431,11 @@ describe('student applications and inquiries APIs', () => {
       data: { items: [{ id: inquiry.id }], pagination: { total: 1 } },
     })
 
+    const ascending = await adminRequest('/api/v1/admin/inquiries?sortBy=subject&sortOrder=asc&limit=1&page=1')
+    const descending = await adminRequest('/api/v1/admin/inquiries?sortBy=subject&sortOrder=desc&limit=1&page=1')
+    expect(ascending.status).toBe(200)
+    expect(descending.status).toBe(200)
+
     const invalidUuid = await adminRequest('/api/v1/admin/inquiries/not-a-uuid')
     expect(invalidUuid.status).toBe(400)
     await expect(invalidUuid.json()).resolves.toMatchObject({
@@ -430,6 +444,7 @@ describe('student applications and inquiries APIs', () => {
 
     const invalidSort = await adminRequest('/api/v1/admin/inquiries?sort=unsafe')
     expect(invalidSort.status).toBe(400)
+    expect((await adminRequest('/api/v1/admin/inquiries?sortBy=unsafe')).status).toBe(400)
 
     const emptyUpdate = await adminRequest(
       `/api/v1/admin/inquiries/${inquiry.id}/status`,

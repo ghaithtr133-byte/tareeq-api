@@ -117,7 +117,26 @@ export type ProgramListQuery = {
   studyLevel?: ProgramStudyLevel
   language?: TeachingLanguage
   faculty?: string
+  academicMajorId?: string
   status?: PublicationStatus
+}
+
+export type ProgramFilterOptionsQuery = {
+  faculty?: string
+  search?: string
+  page: number
+  limit: number
+}
+
+export type ProgramFacultyOption = {
+  value: string
+  nameAr: string | null
+  nameEn: string | null
+}
+
+export type ProgramFilterOptions = {
+  faculties: { items: ProgramFacultyOption[]; total: number }
+  majors: { items: Pick<AcademicMajorRecord, 'id' | 'slug' | 'nameAr' | 'nameEn' | 'category'>[]; total: number }
 }
 
 export type CatalogListQuery = {
@@ -125,6 +144,8 @@ export type CatalogListQuery = {
   limit: number
   search?: string
   countryId?: string
+  sortBy?: string
+  sortOrder?: 'asc' | 'desc'
 }
 export type AcademicMajorUpdateInput = Partial<Pick<AcademicMajorRecord, 'slug' | 'nameAr' | 'nameEn' | 'category'>>
 export type CityUpdateInput = Partial<Pick<CityRecord, 'countryId' | 'slug' | 'nameAr' | 'nameEn'>>
@@ -147,6 +168,7 @@ export interface UniversityDirectoryRepository {
   universityExists(id: string): Promise<boolean>
   majorExists(id: string): Promise<boolean>
   listPrograms(universityId: string, query: ProgramListQuery, publicOnly: boolean): Promise<{ items: UniversityProgramRecord[]; total: number }>
+  programFilterOptions(universityId: string, query: ProgramFilterOptionsQuery): Promise<ProgramFilterOptions>
   createProgram(input: ProgramCreateInput, actorAdminId: string, now: Date): Promise<MutationResult<UniversityProgramRecord>>
   updateProgram(id: string, input: ProgramUpdateInput, actorAdminId: string, now: Date): Promise<MutationResult<UniversityProgramRecord>>
   filterOptions(filters: UniversityDirectoryFilters): Promise<FilterOptions>

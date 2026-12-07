@@ -281,7 +281,7 @@ const registerDocumentation = (
     path: `/admin/${resource}`,
     tags: [names.adminTag],
     summary: `List ${resource} for administration`,
-    description: 'ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.',
+    description: 'ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.',
     security: [{ accessCookie: [] }],
     request: { query: adminQuerySchemas[resource] },
     responses: {
@@ -560,7 +560,7 @@ export const createContentRoutes = (
 
     adminRoutes.get(`/${resource}`, async (c) => {
       const query = parse(
-        adminQuerySchemas[resource],
+        adminQuerySchemas[resource] as unknown as z.ZodType<ContentListQuery>,
         queryObject(c.req.url),
       ) as ContentListQuery
       return c.json(

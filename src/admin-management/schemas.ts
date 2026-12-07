@@ -28,6 +28,12 @@ export const adminAccountListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).optional().default(20).openapi({
     description: 'Items per page. Maximum 50.', example: 20,
   }),
+  sortBy: z.enum(['name', 'email', 'role', 'isActive']).optional().openapi({
+    description: 'Administrative table field to sort by. Defaults to name when omitted.', example: 'name',
+  }),
+  sortOrder: z.enum(['asc', 'desc']).optional().openapi({
+    description: 'Sort direction. Defaults to asc when sortBy is supplied.', example: 'asc',
+  }),
 }).strict()
 
 export const adminAccountIdParamSchema = z.object({

@@ -73,6 +73,15 @@ const asArticle = (value: unknown) => {
 }
 const asResourceEntity = (resource: ContentResource, value: unknown) => resource === 'articles' ? asArticle(value) : asEntity(value)
 const skipFor = (query: ContentListQuery) => (query.page - 1) * query.limit
+
+const explicitAdminOrderBy = (resource: ContentResource, query: ContentListQuery) => {
+  if (!query.sortBy) return undefined
+  const direction = query.sortOrder ?? 'asc'
+  if (resource === 'scholarships' && query.sortBy === 'verifiedDeadline') {
+    return [{ verifiedDeadline: { sort: direction, nulls: 'last' } }, { id: 'asc' }]
+  }
+  return [{ [query.sortBy]: direction }, { id: 'asc' }]
+}
 const contentMutationLockId = (resource: ContentResource, id: string) => {
   let hash = 0
   // Preserve the Article lock namespace so a rolling deployment continues to
@@ -576,7 +585,10 @@ export class PrismaContentRepository implements ContentRepository {
               ] }
             : {}),
         }
-        const orderBy: Prisma.CountryOrderByWithRelationInput[] = query.sort === 'manual'
+        const explicitOrderBy = !publicOnly ? explicitAdminOrderBy(resource, query) : undefined
+        const orderBy: Prisma.CountryOrderByWithRelationInput[] = explicitOrderBy
+          ? explicitOrderBy as Prisma.CountryOrderByWithRelationInput[]
+          : query.sort === 'manual'
           ? [{ manualOrder: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }]
           : query.featured === true && query.sort === undefined
           ? [{ featuredAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }]
@@ -593,8 +605,10 @@ export class PrismaContentRepository implements ContentRepository {
           ...universityDirectoryWhere(universityListFilters(query)),
           ...(query.excludeIds?.length ? { id: { notIn: query.excludeIds } } : {}),
         }
-        const orderBy: Prisma.UniversityOrderByWithRelationInput[] =
-          query.sort === 'name'
+        const explicitOrderBy = !publicOnly ? explicitAdminOrderBy(resource, query) : undefined
+        const orderBy: Prisma.UniversityOrderByWithRelationInput[] = explicitOrderBy
+          ? explicitOrderBy as Prisma.UniversityOrderByWithRelationInput[]
+          : query.sort === 'name'
             ? [{ nameAr: 'asc' }, { id: 'asc' }]
             : query.featured === true && query.sort === undefined
               ? [{ featuredAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }]
@@ -654,12 +668,15 @@ export class PrismaContentRepository implements ContentRepository {
               : {}
           ),
         }
-        const orderBy: Prisma.ScholarshipOrderByWithRelationInput[] = query.sort === 'deadline'
+        const explicitOrderBy = !publicOnly ? explicitAdminOrderBy(resource, query) : undefined
+        const orderBy: Prisma.ScholarshipOrderByWithRelationInput[] = explicitOrderBy
+            ? explicitOrderBy as Prisma.ScholarshipOrderByWithRelationInput[]
+            : query.sort === 'deadline'
             ? [{ verifiedDeadline: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }]
             : query.featured === true && query.sort === undefined
               ? [{ featuredAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }]
             : [{ createdAt: 'desc' }, { id: 'asc' }]
-        if (!publicOnly && query.sort === 'deadline') {
+        if (!publicOnly && query.sort === 'deadline' && !query.sortBy) {
           const records = await prisma.scholarship.findMany({ where, include: { country: relationSelections.country, university: relationSelections.university } })
           const ranked = records.sort((left, right) => {
             const leftUpcoming = left.applicationStatus === 'OPEN' && left.verifiedDeadline !== null && left.verifiedDeadline >= now
@@ -690,7 +707,10 @@ export class PrismaContentRepository implements ContentRepository {
           ...(query.featured === undefined ? {} : { featured: query.featured }),
           ...(query.excludeIds?.length ? { id: { notIn: query.excludeIds } } : {}),
         }
-        const orderBy: Prisma.ServiceOrderByWithRelationInput[] = query.sort === 'manual'
+        const explicitOrderBy = !publicOnly ? explicitAdminOrderBy(resource, query) : undefined
+        const orderBy: Prisma.ServiceOrderByWithRelationInput[] = explicitOrderBy
+          ? explicitOrderBy as Prisma.ServiceOrderByWithRelationInput[]
+          : query.sort === 'manual'
           ? [{ manualOrder: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }]
           : query.featured === true && query.sort === undefined
           ? [{ featuredAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }]
@@ -715,7 +735,10 @@ export class PrismaContentRepository implements ContentRepository {
               ] }
             : {}),
         }
-        const orderBy: Prisma.ArticleOrderByWithRelationInput[] = query.featured === true && query.sort === undefined
+        const explicitOrderBy = !publicOnly ? explicitAdminOrderBy(resource, query) : undefined
+        const orderBy: Prisma.ArticleOrderByWithRelationInput[] = explicitOrderBy
+          ? explicitOrderBy as Prisma.ArticleOrderByWithRelationInput[]
+          : query.featured === true && query.sort === undefined
           ? [{ featuredAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }]
           : [{ createdAt: 'desc' }, { id: 'asc' }]
         const [items, total] = await Promise.all([

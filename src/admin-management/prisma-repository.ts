@@ -27,9 +27,12 @@ export class PrismaAdminManagementRepository
 implements AdminManagementRepository {
   async list(query: AdminAccountListQuery) {
     const prisma = getPrisma()
+    const orderBy: Prisma.AdminUserOrderByWithRelationInput[] = query.sortBy
+      ? [{ [query.sortBy]: query.sortOrder ?? 'asc' }, { id: 'asc' }]
+      : [{ name: 'asc' }, { id: 'asc' }]
     const [items, total] = await Promise.all([
       prisma.adminUser.findMany({
-        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        orderBy,
         skip: (query.page - 1) * query.limit,
         take: query.limit,
         select: {

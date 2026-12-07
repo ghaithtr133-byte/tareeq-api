@@ -37,8 +37,8 @@ describe.runIf(shouldRun)('University directory PostgreSQL integration', () => {
       { id: ids.universityOne, countryId: ids.country, cityId: ids.cityOne, universityType: 'PUBLIC', nameAr: 'جامعة أولى', officialName: 'First Integration University', slug: `directory-university-one-${marker}`, cityAr: 'مدينة أولى', overviewAr: 'نظرة', status: 'PUBLISHED', publishedAt: new Date() },
       { id: ids.universityTwo, countryId: ids.country, cityId: ids.cityTwo, universityType: 'PRIVATE', nameAr: 'جامعة ثانية', officialName: 'Second Integration University', slug: `directory-university-two-${marker}`, cityAr: 'مدينة ثانية', overviewAr: 'نظرة', status: 'PUBLISHED', publishedAt: new Date() },
     ] })
-    await prisma.universityProgram.create({ data: { id: ids.medicineBachelors, universityId: ids.universityOne, academicMajorId: ids.medicine, studyLevel: 'BACHELORS', status: 'PUBLISHED', officialSourceUrl: 'https://example.edu/medicine-bachelors', verifiedAt: new Date(), publishedAt: new Date(), languages: { create: [{ language: 'ENGLISH' }, { language: 'ROMANIAN' }] } } })
-    await prisma.universityProgram.create({ data: { id: ids.engineeringMasters, universityId: ids.universityOne, academicMajorId: ids.engineering, studyLevel: 'MASTERS', status: 'PUBLISHED', officialSourceUrl: 'https://example.edu/engineering-masters', verifiedAt: new Date(), publishedAt: new Date(), languages: { create: [{ language: 'GERMAN' }] } } })
+    await prisma.universityProgram.create({ data: { id: ids.medicineBachelors, universityId: ids.universityOne, academicMajorId: ids.medicine, facultyNameAr: 'كلية الطب', facultyNameEn: 'Faculty of Medicine', studyLevel: 'BACHELORS', status: 'PUBLISHED', officialSourceUrl: 'https://example.edu/medicine-bachelors', verifiedAt: new Date(), publishedAt: new Date(), languages: { create: [{ language: 'ENGLISH' }, { language: 'ROMANIAN' }] } } })
+    await prisma.universityProgram.create({ data: { id: ids.engineeringMasters, universityId: ids.universityOne, academicMajorId: ids.engineering, facultyNameAr: 'كلية الهندسة', facultyNameEn: 'Faculty of Engineering', studyLevel: 'MASTERS', status: 'PUBLISHED', officialSourceUrl: 'https://example.edu/engineering-masters', verifiedAt: new Date(), publishedAt: new Date(), languages: { create: [{ language: 'GERMAN' }] } } })
     await prisma.universityProgram.create({ data: { id: ids.medicineMasters, universityId: ids.universityTwo, academicMajorId: ids.medicine, studyLevel: 'MASTERS', status: 'PUBLISHED', officialSourceUrl: 'https://example.edu/medicine-masters', verifiedAt: new Date(), publishedAt: new Date(), languages: { create: [{ language: 'ENGLISH' }] } } })
     await prisma.scholarship.createMany({ data: [
       { id: ids.scholarshipOne, titleAr: 'منحة الجامعة الأولى', slug: `directory-scholarship-one-${marker}`, countryId: ids.country, universityId: ids.universityOne, studyLevel: 'BACHELORS', fundingType: 'FULL', summaryAr: 'ملخص المنحة الأولى', requirementsAr: 'متطلبات', descriptionAr: 'وصف', applicationStatus: 'OPEN', verifiedDeadline: new Date('2099-01-01T00:00:00.000Z'), officialSourceUrl: 'https://example.edu/scholarship-one', status: 'PUBLISHED', publishedAt: new Date() },
@@ -96,5 +96,28 @@ describe.runIf(shouldRun)('University directory PostgreSQL integration', () => {
       universityStudyLevel: 'MASTERS', universityLanguage: 'GERMAN', sort: 'newest',
     }, true, new Date('2026-11-02T12:00:00.000Z'))
     expect(falseMatch.total).toBe(0)
+  }, 30_000)
+
+  it('returns database-deduplicated published program options and exact major matches', async () => {
+    const options = await directoryRepository.programFilterOptions(ids.universityOne, { page: 1, limit: 1 })
+    expect(options.faculties).toMatchObject({ total: 2, items: [{ value: expect.any(String) }] })
+    expect(options.majors).toMatchObject({ total: 2, items: [{ id: expect.any(String) }] })
+
+    const dependent = await directoryRepository.programFilterOptions(ids.universityOne, { page: 1, limit: 12, faculty: 'كلية الهندسة' })
+    expect(dependent.majors).toMatchObject({ total: 1, items: [{ id: ids.engineering }] })
+
+    const exactMajor = await directoryRepository.listPrograms(ids.universityOne, { page: 1, limit: 12, academicMajorId: ids.engineering }, true)
+    expect(exactMajor).toMatchObject({ total: 1, items: [{ id: ids.engineeringMasters }] })
+  }, 30_000)
+
+  it('applies explicit Admin ordering before pagination with stable IDs in PostgreSQL', async () => {
+    const ascending = await contentRepository.list('universities', {
+      page: 1, limit: 1, country: `directory-country-${marker}`, sortBy: 'nameAr', sortOrder: 'asc',
+    }, false, new Date())
+    const descending = await contentRepository.list('universities', {
+      page: 1, limit: 1, country: `directory-country-${marker}`, sortBy: 'nameAr', sortOrder: 'desc',
+    }, false, new Date())
+    expect(ascending).toMatchObject({ total: 2, items: [{ id: ids.universityOne }] })
+    expect(descending).toMatchObject({ total: 2, items: [{ id: ids.universityTwo }] })
   }, 30_000)
 })

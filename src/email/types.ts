@@ -23,13 +23,27 @@ export type EmailNotificationJob = {
     id: string
     applicationType: 'UNIVERSITY_ADMISSION' | 'SCHOLARSHIP_ASSISTANCE'
     fullName: string
+    email: string
+    phone: string | null
+    message: string
+    studyLevel: string | null
+    intendedMajor: string | null
     createdAt: Date
   } | null
   inquiry: {
     id: string
     fullName: string
+    email: string
+    phone: string | null
+    subject: string
+    message: string
     createdAt: Date
   } | null
+}
+
+export type AdminSubmissionDetailsLinks = {
+  applicationDetailsUrlTemplate?: string
+  inquiryDetailsUrlTemplate?: string
 }
 
 export type EmailMessage = {

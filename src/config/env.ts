@@ -44,6 +44,8 @@ export type EmailConfig = {
   apiKey?: string
   fromEmail?: string
   replyToEmail?: string
+  adminApplicationDetailsUrlTemplate?: string
+  adminInquiryDetailsUrlTemplate?: string
 }
 
 export type CloudinaryConfig = {
@@ -91,10 +93,30 @@ const optionalEmail = z.preprocess(
   z.email().optional(),
 )
 
+const optionalSubmissionDetailUrlTemplate = z.preprocess(
+  (value) => typeof value === 'string' && value.trim() === '' ? undefined : value,
+  z.string().trim().max(2_048).superRefine((value, context) => {
+    if (!value.includes('{id}')) {
+      context.addIssue({ code: 'custom', message: 'Submission detail URL templates must contain {id}.' })
+      return
+    }
+    try {
+      const parsed = new URL(value.replaceAll('{id}', '00000000-0000-4000-8000-000000000000'))
+      if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+        context.addIssue({ code: 'custom', message: 'Submission detail URL templates must use an HTTP(S) URL without credentials.' })
+      }
+    } catch {
+      context.addIssue({ code: 'custom', message: 'Submission detail URL templates must be valid URLs.' })
+    }
+  }).optional(),
+)
+
 const emailEnvSchema = z.object({
   RESEND_API_KEY: optionalNonEmptyString,
   RESEND_FROM_EMAIL: optionalEmail,
   RESEND_REPLY_TO_EMAIL: optionalEmail,
+  ADMIN_APPLICATION_DETAILS_URL_TEMPLATE: optionalSubmissionDetailUrlTemplate,
+  ADMIN_INQUIRY_DETAILS_URL_TEMPLATE: optionalSubmissionDetailUrlTemplate,
 })
 
 let cachedEmailConfig: EmailConfig | undefined
@@ -108,7 +130,13 @@ export const getEmailConfig = (): EmailConfig => {
     return cachedEmailConfig
   }
 
-  const { RESEND_API_KEY, RESEND_FROM_EMAIL, RESEND_REPLY_TO_EMAIL } = parsed.data
+  const {
+    RESEND_API_KEY,
+    RESEND_FROM_EMAIL,
+    RESEND_REPLY_TO_EMAIL,
+    ADMIN_APPLICATION_DETAILS_URL_TEMPLATE,
+    ADMIN_INQUIRY_DETAILS_URL_TEMPLATE,
+  } = parsed.data
   if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) {
     cachedEmailConfig = { status: 'MISSING' }
     return cachedEmailConfig
@@ -119,6 +147,8 @@ export const getEmailConfig = (): EmailConfig => {
     apiKey: RESEND_API_KEY,
     fromEmail: RESEND_FROM_EMAIL,
     ...(RESEND_REPLY_TO_EMAIL ? { replyToEmail: RESEND_REPLY_TO_EMAIL } : {}),
+    ...(ADMIN_APPLICATION_DETAILS_URL_TEMPLATE ? { adminApplicationDetailsUrlTemplate: ADMIN_APPLICATION_DETAILS_URL_TEMPLATE } : {}),
+    ...(ADMIN_INQUIRY_DETAILS_URL_TEMPLATE ? { adminInquiryDetailsUrlTemplate: ADMIN_INQUIRY_DETAILS_URL_TEMPLATE } : {}),
   }
   cachedEmailConfig = configured
   return configured

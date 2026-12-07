@@ -109,6 +109,11 @@ export class InMemorySubmissionRepository implements SubmissionRepository, Email
         id: record.id,
         applicationType: record.applicationType,
         fullName: record.fullName,
+          email: record.email,
+          phone: record.phone,
+          message: record.message,
+          studyLevel: record.studyLevel,
+          intendedMajor: record.intendedMajor,
         createdAt: record.createdAt,
       },
       null,
@@ -146,6 +151,10 @@ export class InMemorySubmissionRepository implements SubmissionRepository, Email
       {
         id: record.id,
         fullName: record.fullName,
+          email: record.email,
+          phone: record.phone,
+          subject: record.subject,
+          message: record.message,
         createdAt: record.createdAt,
       },
     )
@@ -368,6 +377,13 @@ export class InMemorySubmissionRepository implements SubmissionRepository, Email
     query: SubmissionListQuery,
   ) {
     records.sort((left, right) => {
+      if (query.sortBy) {
+        const leftValue = left[query.sortBy as keyof T]
+        const rightValue = right[query.sortBy as keyof T]
+        const value = (item: unknown) => item instanceof Date ? item.getTime() : String(item)
+        const comparison = value(leftValue) < value(rightValue) ? -1 : value(leftValue) > value(rightValue) ? 1 : 0
+        return (query.sortOrder === 'desc' ? -comparison : comparison) || left.id.localeCompare(right.id)
+      }
       if (query.sort === 'oldest') {
         return left.createdAt.getTime() - right.createdAt.getTime() || left.id.localeCompare(right.id)
       }

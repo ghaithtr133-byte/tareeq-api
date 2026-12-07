@@ -11,6 +11,8 @@ export type AdminAccount = {
 export type AdminAccountListQuery = {
   page: number
   limit: number
+  sortBy?: 'name' | 'email' | 'role' | 'isActive'
+  sortOrder?: 'asc' | 'desc'
 }
 
 export type AdminAccountListResult = {

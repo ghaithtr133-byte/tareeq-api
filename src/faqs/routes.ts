@@ -102,7 +102,7 @@ export const createFaqRoutes = (runtime: FaqRuntime, authRuntime: AuthRuntime) =
   }
   routes.openAPIRegistry.registerPath({
     method: 'get', path: '/admin/faqs', tags: ['Admin — FAQs'], summary: 'List FAQs for one scope and parent',
-    description: 'ADMIN or SUPER_ADMIN only. GLOBAL requires no parentId; every resource scope requires its current content UUID. Includes drafts, published, and archived entries through bounded pagination.',
+    description: 'ADMIN or SUPER_ADMIN only. GLOBAL requires no parentId; every resource scope requires its current content UUID. Includes drafts, published, and archived entries through bounded pagination. sortBy supports questionAr, status, displayOrder, createdAt, or updatedAt; sortOrder is asc or desc, with id as the stable tie-breaker.',
     security: [{ accessCookie: [] }], request: { query: adminFaqListQuerySchema },
     responses: { 200: { description: 'Scoped administrative FAQ collection.', content: { 'application/json': { schema: adminFaqListResponseSchema, example: adminListExample } } }, 400: faqErrorResponses[400], 401: faqErrorResponses[401], 403: faqErrorResponses[403] },
   })

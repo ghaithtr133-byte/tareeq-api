@@ -8,9 +8,19 @@ let productionDispatcher: EmailDispatchTrigger | undefined
 
 export const getProductionEmailDispatcher = () => {
   if (!productionDispatcher) {
+    const config = getEmailConfig()
     productionDispatcher = new EmailDispatcher(
       new PrismaEmailNotificationRepository(),
-      createEmailProvider(getEmailConfig()),
+      createEmailProvider(config),
+      undefined,
+      {
+        ...(config.adminApplicationDetailsUrlTemplate
+          ? { applicationDetailsUrlTemplate: config.adminApplicationDetailsUrlTemplate }
+          : {}),
+        ...(config.adminInquiryDetailsUrlTemplate
+          ? { inquiryDetailsUrlTemplate: config.adminInquiryDetailsUrlTemplate }
+          : {}),
+      },
     )
   }
   return productionDispatcher

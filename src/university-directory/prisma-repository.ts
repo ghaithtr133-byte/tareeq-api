@@ -10,6 +10,8 @@ import type {
   CityUpdateInput,
   FilterOptions,
   ProgramCreateInput,
+  ProgramFilterOptions,
+  ProgramFilterOptionsQuery,
   ProgramListQuery,
   ProgramStudyLevel,
   ProgramUpdateInput,
@@ -36,6 +38,8 @@ type ProgramWithRelations = UniversityProgram & {
 type CountRow = { value: string; count: bigint | number }
 type MajorRow = CountRow & { id: string; slug: string; nameAr: string; nameEn: string; category: string | null }
 type CityRow = CountRow & { id: string; slug: string; nameAr: string; nameEn: string; countryId: string }
+type FacultyOptionRow = { value: string; nameAr: string | null; nameEn: string | null }
+type TotalRow = { total: bigint | number }
 
 const PROGRAM_LOCK = 9_000_011
 const includeProgram = {
@@ -148,6 +152,7 @@ export class PrismaUniversityDirectoryRepository implements UniversityDirectoryR
       ...(publicOnly ? { status: 'PUBLISHED' } : query.status ? { status: query.status } : {}),
       ...(publicOnly ? { university: { status: 'PUBLISHED' } } : {}),
       ...(query.studyLevel ? { studyLevel: query.studyLevel } : {}),
+      ...(query.academicMajorId ? { academicMajorId: query.academicMajorId } : {}),
       ...(query.language ? { languages: { some: { language: query.language } } } : {}),
       ...(query.faculty ? { OR: [
         { facultyNameAr: { contains: query.faculty, mode: 'insensitive' } },
@@ -171,6 +176,66 @@ export class PrismaUniversityDirectoryRepository implements UniversityDirectoryR
       getPrisma().universityProgram.count({ where }),
     ])
     return { items: items.map((record) => asProgram(record as ProgramWithRelations)), total }
+  }
+
+  async programFilterOptions(universityId: string, query: ProgramFilterOptionsQuery): Promise<ProgramFilterOptions> {
+    const prisma = getPrisma()
+    const optionWhere: Prisma.UniversityProgramWhereInput = {
+      universityId,
+      status: 'PUBLISHED',
+      university: { status: 'PUBLISHED' },
+      ...(query.search ? { OR: [
+        { facultyNameAr: { contains: query.search, mode: 'insensitive' } },
+        { facultyNameEn: { contains: query.search, mode: 'insensitive' } },
+        { academicMajor: { nameAr: { contains: query.search, mode: 'insensitive' } } },
+        { academicMajor: { nameEn: { contains: query.search, mode: 'insensitive' } } },
+      ] } : {}),
+    }
+    const selectedFaculty: Prisma.UniversityProgramWhereInput = query.faculty ? {
+      AND: [{ OR: [{ facultyNameAr: query.faculty }, { facultyNameEn: query.faculty }] }],
+    } : {}
+    const majorWhere: Prisma.AcademicMajorWhereInput = {
+      programs: { some: { ...optionWhere, ...selectedFaculty } },
+    }
+    const skip = (query.page - 1) * query.limit
+    const searchClause = query.search
+      ? Prisma.sql`AND (p."facultyNameAr" ILIKE ${`%${query.search}%`} OR p."facultyNameEn" ILIKE ${`%${query.search}%`} OR m."nameAr" ILIKE ${`%${query.search}%`} OR m."nameEn" ILIKE ${`%${query.search}%`})`
+      : Prisma.empty
+    const [facultyRows, facultyTotalRows, majors, majorTotal] = await Promise.all([
+      prisma.$queryRaw<FacultyOptionRow[]>(Prisma.sql`
+        SELECT DISTINCT ON (COALESCE(p."facultyNameAr", p."facultyNameEn"))
+          COALESCE(p."facultyNameAr", p."facultyNameEn") AS value,
+          p."facultyNameAr" AS "nameAr", p."facultyNameEn" AS "nameEn"
+        FROM "UniversityProgram" p
+        JOIN "University" u ON u."id" = p."universityId"
+        JOIN "AcademicMajor" m ON m."id" = p."academicMajorId"
+        WHERE p."universityId" = ${universityId}::uuid
+          AND p."status" = CAST('PUBLISHED' AS "PublicationStatus")
+          AND u."status" = CAST('PUBLISHED' AS "PublicationStatus")
+          AND (p."facultyNameAr" IS NOT NULL OR p."facultyNameEn" IS NOT NULL)
+          ${searchClause}
+        ORDER BY COALESCE(p."facultyNameAr", p."facultyNameEn") ASC,
+          p."facultyNameAr" ASC NULLS LAST, p."facultyNameEn" ASC NULLS LAST
+        LIMIT ${query.limit} OFFSET ${skip}
+      `),
+      prisma.$queryRaw<TotalRow[]>(Prisma.sql`
+        SELECT COUNT(DISTINCT COALESCE(p."facultyNameAr", p."facultyNameEn"))::int AS total
+        FROM "UniversityProgram" p
+        JOIN "University" u ON u."id" = p."universityId"
+        JOIN "AcademicMajor" m ON m."id" = p."academicMajorId"
+        WHERE p."universityId" = ${universityId}::uuid
+          AND p."status" = CAST('PUBLISHED' AS "PublicationStatus")
+          AND u."status" = CAST('PUBLISHED' AS "PublicationStatus")
+          AND (p."facultyNameAr" IS NOT NULL OR p."facultyNameEn" IS NOT NULL)
+          ${searchClause}
+      `),
+      prisma.academicMajor.findMany({ where: majorWhere, orderBy: [{ nameAr: 'asc' }, { id: 'asc' }], skip, take: query.limit }),
+      prisma.academicMajor.count({ where: majorWhere }),
+    ])
+    return {
+      faculties: { items: facultyRows, total: countValue(facultyTotalRows[0]?.total ?? 0) },
+      majors: { items: majors.map(asMajor), total: majorTotal },
+    }
   }
 
   async createProgram(input: ProgramCreateInput, actorAdminId: string, now: Date) {
@@ -328,8 +393,13 @@ export class PrismaUniversityDirectoryRepository implements UniversityDirectoryR
       { nameEn: { contains: query.search, mode: 'insensitive' } },
       { category: { contains: query.search, mode: 'insensitive' } },
     ] } : {}
+    const orderBy: Prisma.AcademicMajorOrderByWithRelationInput[] = query.sortBy
+      ? query.sortBy === 'nameEn' || query.sortBy === 'category'
+        ? [{ [query.sortBy]: { sort: query.sortOrder ?? 'asc', nulls: 'last' } }, { id: 'asc' }]
+        : [{ [query.sortBy]: query.sortOrder ?? 'asc' }, { id: 'asc' }]
+      : [{ nameAr: 'asc' }, { id: 'asc' }]
     const [items, total] = await Promise.all([
-      getPrisma().academicMajor.findMany({ where, orderBy: [{ nameAr: 'asc' }, { id: 'asc' }], skip: (query.page - 1) * query.limit, take: query.limit }),
+      getPrisma().academicMajor.findMany({ where, orderBy, skip: (query.page - 1) * query.limit, take: query.limit }),
       getPrisma().academicMajor.count({ where }),
     ])
     return { items: items.map(asMajor), total }
@@ -384,8 +454,11 @@ export class PrismaUniversityDirectoryRepository implements UniversityDirectoryR
       ] } : {}),
     }
     const include = { country: { select: { id: true, slug: true, nameAr: true, nameEn: true } } } as const
+    const orderBy: Prisma.CityOrderByWithRelationInput[] = query.sortBy
+      ? [{ [query.sortBy]: query.sortOrder ?? 'asc' }, { id: 'asc' }]
+      : [{ nameAr: 'asc' }, { id: 'asc' }]
     const [items, total] = await Promise.all([
-      getPrisma().city.findMany({ where, include, orderBy: [{ nameAr: 'asc' }, { id: 'asc' }], skip: (query.page - 1) * query.limit, take: query.limit }),
+      getPrisma().city.findMany({ where, include, orderBy, skip: (query.page - 1) * query.limit, take: query.limit }),
       getPrisma().city.count({ where }),
     ])
     return { items: items.map((record) => asCity(record)), total }

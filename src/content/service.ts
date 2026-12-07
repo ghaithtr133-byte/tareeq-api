@@ -22,6 +22,14 @@ const labels: Record<ContentResource, string> = {
   articles: 'Article',
 }
 
+const publicationImageFields: Partial<Record<ContentResource, readonly [string, string]>> = {
+  countries: ['imageUrl', 'imageAltAr'],
+  universities: ['imageUrl', 'imageAltAr'],
+  scholarships: ['imageUrl', 'imageAltAr'],
+  services: ['imageUrl', 'imageAltAr'],
+  articles: ['coverImageUrl', 'coverImageAltAr'],
+}
+
 const HARD_DELETE_CHALLENGE_TTL_MS = 5 * 60 * 1000
 const AUTO_SEO_TITLE_LIMIT = 120
 const AUTO_SEO_DESCRIPTION_LIMIT = 320
@@ -494,10 +502,13 @@ export class ContentService {
         { fields: { summaryAr: ['A non-empty Arabic summary is required before publication.'] } },
       )
     }
-    if (resource === 'countries' && enteringPublication && !data.imageUrl && !data.imageAltAr) {
-      throw new ApiError(400, 'PUBLICATION_REQUIREMENTS_NOT_MET', 'The Country cannot be published without at least a hero image or Arabic alternative text.', {
+    const imageFields = publicationImageFields[resource]
+    if (enteringPublication && imageFields && !data[imageFields[0]] && !data[imageFields[1]]) {
+      const [imageField, altField] = imageFields
+      throw new ApiError(400, 'PUBLICATION_REQUIREMENTS_NOT_MET', `${labels[resource]} cannot be published without at least an image or Arabic alternative text.`, {
         fields: {
-          _request: ['Provide at least imageUrl or imageAltAr before publication.'],
+          [imageField]: [`Provide ${imageField} or ${altField} before publication.`],
+          [altField]: [`Provide ${imageField} or ${altField} before publication.`],
         },
       })
     }

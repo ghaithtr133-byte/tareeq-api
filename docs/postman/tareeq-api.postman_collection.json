@@ -3584,6 +3584,285 @@
           ]
         },
         {
+          "name": "List available filters for one University's published programs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/universities/:slug/programs/filter-options",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "universities",
+                ":slug",
+                "programs",
+                "filter-options"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "12",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "faculty",
+                  "value": "replace-faculty",
+                  "description": "Exact faculty filter value returned by this endpoint; narrows available majors.",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "الدراسة",
+                  "description": "Case-insensitive search across faculty and academic-major Arabic/English names.",
+                  "disabled": true
+                }
+              ],
+              "variable": [
+                {
+                  "key": "slug",
+                  "value": "{{universitySlug}}",
+                  "description": ""
+                }
+              ]
+            },
+            "description": "Returns bounded, distinct faculty and academic-major options from published programs belonging to the requested published University. `faculty` is an exact value returned in `faculties.items[].value` and narrows only the major options. Search applies to localized faculty and major names. Programs without faculty names never create an empty faculty option but still contribute their academic major.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published program filter options.\n400: Validation, relationship, or publication prerequisite error.\n404: University or program not found."
+          },
+          "response": [
+            {
+              "name": "200 Published program filter options.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/universities/:slug/programs/filter-options",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "universities",
+                    ":slug",
+                    "programs",
+                    "filter-options"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "12",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "faculty",
+                      "value": "replace-faculty",
+                      "description": "Exact faculty filter value returned by this endpoint; narrows available majors.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "search",
+                      "value": "الدراسة",
+                      "description": "Case-insensitive search across faculty and academic-major Arabic/English names.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "{{universitySlug}}",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Returns bounded, distinct faculty and academic-major options from published programs belonging to the requested published University. `faculty` is an exact value returned in `faculties.items[].value` and narrows only the major options. Search applies to localized faculty and major names. Programs without faculty names never create an empty faculty option but still contribute their academic major.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published program filter options.\n400: Validation, relationship, or publication prerequisite error.\n404: University or program not found."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"faculties\": {\n      \"items\": [\n        {\n          \"value\": \"كلية الطب\",\n          \"nameAr\": \"كلية الطب\",\n          \"nameEn\": \"Faculty of Medicine\"\n        }\n      ],\n      \"pagination\": {\n        \"page\": 1,\n        \"limit\": 12,\n        \"total\": 1,\n        \"totalPages\": 1\n      }\n    },\n    \"majors\": {\n      \"items\": [\n        {\n          \"id\": \"10000000-0000-4000-8000-000000000001\",\n          \"slug\": \"medicine\",\n          \"nameAr\": \"الطب\",\n          \"nameEn\": \"Medicine\",\n          \"category\": \"Health Sciences\"\n        }\n      ],\n      \"pagination\": {\n        \"page\": 1,\n        \"limit\": 12,\n        \"total\": 1,\n        \"totalPages\": 1\n      }\n    }\n  }\n}"
+            },
+            {
+              "name": "400 Validation, relationship, or publication prerequisite error.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/universities/:slug/programs/filter-options",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "universities",
+                    ":slug",
+                    "programs",
+                    "filter-options"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "12",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "faculty",
+                      "value": "replace-faculty",
+                      "description": "Exact faculty filter value returned by this endpoint; narrows available majors.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "search",
+                      "value": "الدراسة",
+                      "description": "Case-insensitive search across faculty and academic-major Arabic/English names.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "{{universitySlug}}",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Returns bounded, distinct faculty and academic-major options from published programs belonging to the requested published University. `faculty` is an exact value returned in `faculties.items[].value` and narrows only the major options. Search applies to localized faculty and major names. Programs without faculty names never create an empty faculty option but still contribute their academic major.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published program filter options.\n400: Validation, relationship, or publication prerequisite error.\n404: University or program not found."
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"The request contains invalid fields.\",\n    \"details\": {}\n  }\n}"
+            },
+            {
+              "name": "404 University or program not found.",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{baseUrl}}/api/v1/universities/:slug/programs/filter-options",
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "universities",
+                    ":slug",
+                    "programs",
+                    "filter-options"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "limit",
+                      "value": "12",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "faculty",
+                      "value": "replace-faculty",
+                      "description": "Exact faculty filter value returned by this endpoint; narrows available majors.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "search",
+                      "value": "الدراسة",
+                      "description": "Case-insensitive search across faculty and academic-major Arabic/English names.",
+                      "disabled": true
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": "{{universitySlug}}",
+                      "description": ""
+                    }
+                  ]
+                },
+                "description": "Returns bounded, distinct faculty and academic-major options from published programs belonging to the requested published University. `faculty` is an exact value returned in `faculties.items[].value` and narrows only the major options. Search applies to localized faculty and major names. Programs without faculty names never create an empty faculty option but still contribute their academic major.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published program filter options.\n400: Validation, relationship, or publication prerequisite error.\n404: University or program not found."
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"UNIVERSITY_PROGRAM_NOT_FOUND\",\n    \"message\": \"University program not found.\",\n    \"details\": {}\n  }\n}"
+            }
+          ]
+        },
+        {
           "name": "Get a published university",
           "request": {
             "method": "GET",
@@ -8345,6 +8624,12 @@
                   "value": "replace-faculty",
                   "description": "",
                   "disabled": true
+                },
+                {
+                  "key": "academicMajorId",
+                  "value": "replace-academicMajorId",
+                  "description": "",
+                  "disabled": true
                 }
               ],
               "variable": [
@@ -8355,7 +8640,7 @@
                 }
               ]
             },
-            "description": "Returns published programs for one published University. Supports localized program/major search, study-level, teaching-language, and faculty filters with deterministic pagination. Tuition is null when no verified schedule exists; historical academic-year schedules are preserved.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published University programs.\n400: Validation, relationship, or publication prerequisite error.\n404: University or program not found."
+            "description": "Returns published programs for one published University. Supports localized program/major search, exact academicMajorId, study-level, teaching-language, and faculty filters with deterministic pagination. Tuition is null when no verified schedule exists; historical academic-year schedules are preserved.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published University programs.\n400: Validation, relationship, or publication prerequisite error.\n404: University or program not found."
           },
           "response": [
             {
@@ -8417,6 +8702,12 @@
                       "value": "replace-faculty",
                       "description": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "academicMajorId",
+                      "value": "replace-academicMajorId",
+                      "description": "",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -8427,7 +8718,7 @@
                     }
                   ]
                 },
-                "description": "Returns published programs for one published University. Supports localized program/major search, study-level, teaching-language, and faculty filters with deterministic pagination. Tuition is null when no verified schedule exists; historical academic-year schedules are preserved.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published University programs.\n400: Validation, relationship, or publication prerequisite error.\n404: University or program not found."
+                "description": "Returns published programs for one published University. Supports localized program/major search, exact academicMajorId, study-level, teaching-language, and faculty filters with deterministic pagination. Tuition is null when no verified schedule exists; historical academic-year schedules are preserved.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published University programs.\n400: Validation, relationship, or publication prerequisite error.\n404: University or program not found."
               },
               "status": "OK",
               "code": 200,
@@ -8500,6 +8791,12 @@
                       "value": "replace-faculty",
                       "description": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "academicMajorId",
+                      "value": "replace-academicMajorId",
+                      "description": "",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -8510,7 +8807,7 @@
                     }
                   ]
                 },
-                "description": "Returns published programs for one published University. Supports localized program/major search, study-level, teaching-language, and faculty filters with deterministic pagination. Tuition is null when no verified schedule exists; historical academic-year schedules are preserved.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published University programs.\n400: Validation, relationship, or publication prerequisite error.\n404: University or program not found."
+                "description": "Returns published programs for one published University. Supports localized program/major search, exact academicMajorId, study-level, teaching-language, and faculty filters with deterministic pagination. Tuition is null when no verified schedule exists; historical academic-year schedules are preserved.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published University programs.\n400: Validation, relationship, or publication prerequisite error.\n404: University or program not found."
               },
               "status": "Bad Request",
               "code": 400,
@@ -8583,6 +8880,12 @@
                       "value": "replace-faculty",
                       "description": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "academicMajorId",
+                      "value": "replace-academicMajorId",
+                      "description": "",
+                      "disabled": true
                     }
                   ],
                   "variable": [
@@ -8593,7 +8896,7 @@
                     }
                   ]
                 },
-                "description": "Returns published programs for one published University. Supports localized program/major search, study-level, teaching-language, and faculty filters with deterministic pagination. Tuition is null when no verified schedule exists; historical academic-year schedules are preserved.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published University programs.\n400: Validation, relationship, or publication prerequisite error.\n404: University or program not found."
+                "description": "Returns published programs for one published University. Supports localized program/major search, exact academicMajorId, study-level, teaching-language, and faculty filters with deterministic pagination. Tuition is null when no verified schedule exists; historical academic-year schedules are preserved.\n\nAuthentication: none.\n\nRead-only operation.\n\nExpected responses:\n200: Published University programs.\n400: Validation, relationship, or publication prerequisite error.\n404: University or program not found."
               },
               "status": "Not Found",
               "code": 404,
@@ -9271,10 +9574,22 @@
                   "value": "replace-status",
                   "description": "Editorial publication status.",
                   "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "nameAr",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc",
+                  "description": "",
+                  "disabled": true
                 }
               ]
             },
-            "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative countries collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+            "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative countries collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
           },
           "response": [
             {
@@ -9341,10 +9656,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative countries collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative countries collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "OK",
               "code": 200,
@@ -9422,10 +9749,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative countries collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative countries collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Bad Request",
               "code": 400,
@@ -9503,10 +9842,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative countries collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative countries collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -9584,10 +9935,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative countries collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative countries collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Forbidden",
               "code": 403,
@@ -13976,10 +14339,22 @@
                   "value": "replace-status",
                   "description": "Editorial publication status.",
                   "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "nameAr",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc",
+                  "description": "",
+                  "disabled": true
                 }
               ]
             },
-            "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative universities collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+            "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative universities collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
           },
           "response": [
             {
@@ -14082,10 +14457,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative universities collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative universities collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "OK",
               "code": 200,
@@ -14199,10 +14586,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative universities collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative universities collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Bad Request",
               "code": 400,
@@ -14316,10 +14715,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative universities collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative universities collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -14433,10 +14844,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative universities collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative universities collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Forbidden",
               "code": 403,
@@ -16977,10 +17400,22 @@
                   "value": "replace-status",
                   "description": "Editorial publication status.",
                   "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "titleAr",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc",
+                  "description": "",
+                  "disabled": true
                 }
               ]
             },
-            "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative scholarships collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+            "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative scholarships collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
           },
           "response": [
             {
@@ -17125,10 +17560,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "titleAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative scholarships collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative scholarships collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "OK",
               "code": 200,
@@ -17284,10 +17731,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "titleAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative scholarships collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative scholarships collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Bad Request",
               "code": 400,
@@ -17443,10 +17902,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "titleAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative scholarships collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative scholarships collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -17602,10 +18073,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "titleAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative scholarships collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative scholarships collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Forbidden",
               "code": 403,
@@ -20409,10 +20892,22 @@
                   "value": "replace-status",
                   "description": "Editorial publication status.",
                   "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "titleAr",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc",
+                  "description": "",
+                  "disabled": true
                 }
               ]
             },
-            "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative services collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+            "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative services collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
           },
           "response": [
             {
@@ -20473,10 +20968,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "titleAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative services collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative services collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "OK",
               "code": 200,
@@ -20548,10 +21055,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "titleAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative services collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative services collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Bad Request",
               "code": 400,
@@ -20623,10 +21142,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "titleAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative services collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative services collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -20698,10 +21229,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "titleAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative services collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative services collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Forbidden",
               "code": 403,
@@ -23517,10 +24060,22 @@
                   "value": "replace-status",
                   "description": "Editorial publication status.",
                   "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "titleAr",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc",
+                  "description": "",
+                  "disabled": true
                 }
               ]
             },
-            "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative articles collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+            "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative articles collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
           },
           "response": [
             {
@@ -23593,10 +24148,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "titleAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative articles collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative articles collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "OK",
               "code": 200,
@@ -23680,10 +24247,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "titleAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative articles collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative articles collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Bad Request",
               "code": 400,
@@ -23767,10 +24346,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "titleAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative articles collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative articles collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -23854,10 +24445,22 @@
                       "value": "replace-status",
                       "description": "Editorial publication status.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "titleAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative articles collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
+                "description": "ADMIN or SUPER_ADMIN only. Includes draft, published, and archived records and supports publication-status filtering. sortBy with optional sortOrder (default asc) takes precedence over legacy sort and featured ordering, applies before pagination, and uses ID ascending as a deterministic tie-breaker; nullable verifiedDeadline sorts last in either direction. Without sortBy, legacy sort values remain unchanged. With featured=true and no explicit sort, records are ordered by featuredAt DESC with NULL legacy timestamps last, then createdAt DESC and ID; all other omitted-sort lists use createdAt DESC then ID.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Administrative articles collection.\n400: Validation, publication prerequisite, or relationship error.\n401: Authentication is required.\n403: The administrator lacks permission or the request origin is not trusted."
               },
               "status": "Forbidden",
               "code": 403,
@@ -27900,10 +28503,22 @@
                   "value": "replace-applicationType",
                   "description": "Filter by application type.",
                   "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "fullName",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc",
+                  "description": "",
+                  "disabled": true
                 }
               ]
             },
-            "description": "ADMIN or SUPER_ADMIN only. Supports status and application-type filters, safe sorting, and pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated student applications.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
+            "description": "ADMIN or SUPER_ADMIN only. Supports status and application-type filters, pagination, legacy sort values, and sortBy/sortOrder. Explicit sortBy takes precedence over legacy sort, runs before pagination, and uses ID ascending as a deterministic tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated student applications.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
           },
           "response": [
             {
@@ -27958,10 +28573,22 @@
                       "value": "replace-applicationType",
                       "description": "Filter by application type.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "fullName",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Supports status and application-type filters, safe sorting, and pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated student applications.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
+                "description": "ADMIN or SUPER_ADMIN only. Supports status and application-type filters, pagination, legacy sort values, and sortBy/sortOrder. Explicit sortBy takes precedence over legacy sort, runs before pagination, and uses ID ascending as a deterministic tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated student applications.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
               },
               "status": "OK",
               "code": 200,
@@ -28027,10 +28654,22 @@
                       "value": "replace-applicationType",
                       "description": "Filter by application type.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "fullName",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Supports status and application-type filters, safe sorting, and pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated student applications.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
+                "description": "ADMIN or SUPER_ADMIN only. Supports status and application-type filters, pagination, legacy sort values, and sortBy/sortOrder. Explicit sortBy takes precedence over legacy sort, runs before pagination, and uses ID ascending as a deterministic tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated student applications.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
               },
               "status": "Bad Request",
               "code": 400,
@@ -28096,10 +28735,22 @@
                       "value": "replace-applicationType",
                       "description": "Filter by application type.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "fullName",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Supports status and application-type filters, safe sorting, and pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated student applications.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
+                "description": "ADMIN or SUPER_ADMIN only. Supports status and application-type filters, pagination, legacy sort values, and sortBy/sortOrder. Explicit sortBy takes precedence over legacy sort, runs before pagination, and uses ID ascending as a deterministic tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated student applications.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -28165,10 +28816,22 @@
                       "value": "replace-applicationType",
                       "description": "Filter by application type.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "fullName",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Supports status and application-type filters, safe sorting, and pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated student applications.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
+                "description": "ADMIN or SUPER_ADMIN only. Supports status and application-type filters, pagination, legacy sort values, and sortBy/sortOrder. Explicit sortBy takes precedence over legacy sort, runs before pagination, and uses ID ascending as a deterministic tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated student applications.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
               },
               "status": "Forbidden",
               "code": 403,
@@ -29395,10 +30058,22 @@
                   "value": "newest",
                   "description": "Safe sort allowlist. Defaults to newest first.",
                   "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "fullName",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc",
+                  "description": "",
+                  "disabled": true
                 }
               ]
             },
-            "description": "ADMIN or SUPER_ADMIN only. Supports workflow-status filtering, safe sorting, and pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated general inquiries.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
+            "description": "ADMIN or SUPER_ADMIN only. Supports workflow-status filtering, pagination, legacy sort values, and sortBy/sortOrder. Explicit sortBy takes precedence over legacy sort, runs before pagination, and uses ID ascending as a deterministic tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated general inquiries.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
           },
           "response": [
             {
@@ -29447,10 +30122,22 @@
                       "value": "newest",
                       "description": "Safe sort allowlist. Defaults to newest first.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "fullName",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Supports workflow-status filtering, safe sorting, and pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated general inquiries.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
+                "description": "ADMIN or SUPER_ADMIN only. Supports workflow-status filtering, pagination, legacy sort values, and sortBy/sortOrder. Explicit sortBy takes precedence over legacy sort, runs before pagination, and uses ID ascending as a deterministic tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated general inquiries.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
               },
               "status": "OK",
               "code": 200,
@@ -29510,10 +30197,22 @@
                       "value": "newest",
                       "description": "Safe sort allowlist. Defaults to newest first.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "fullName",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Supports workflow-status filtering, safe sorting, and pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated general inquiries.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
+                "description": "ADMIN or SUPER_ADMIN only. Supports workflow-status filtering, pagination, legacy sort values, and sortBy/sortOrder. Explicit sortBy takes precedence over legacy sort, runs before pagination, and uses ID ascending as a deterministic tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated general inquiries.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
               },
               "status": "Bad Request",
               "code": 400,
@@ -29573,10 +30272,22 @@
                       "value": "newest",
                       "description": "Safe sort allowlist. Defaults to newest first.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "fullName",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Supports workflow-status filtering, safe sorting, and pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated general inquiries.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
+                "description": "ADMIN or SUPER_ADMIN only. Supports workflow-status filtering, pagination, legacy sort values, and sortBy/sortOrder. Explicit sortBy takes precedence over legacy sort, runs before pagination, and uses ID ascending as a deterministic tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated general inquiries.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -29636,10 +30347,22 @@
                       "value": "newest",
                       "description": "Safe sort allowlist. Defaults to newest first.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "fullName",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Supports workflow-status filtering, safe sorting, and pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated general inquiries.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
+                "description": "ADMIN or SUPER_ADMIN only. Supports workflow-status filtering, pagination, legacy sort values, and sortBy/sortOrder. Explicit sortBy takes precedence over legacy sort, runs before pagination, and uses ID ascending as a deterministic tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Paginated general inquiries.\n400: Validation or related-record error.\n401: Authentication is required.\n403: The browser origin is not allowed or the administrator lacks permission."
               },
               "status": "Forbidden",
               "code": 403,
@@ -31800,6 +32523,18 @@
                   "value": "12",
                   "description": "Items per page. Maximum 50.",
                   "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "name",
+                  "description": "Administrative table field to sort by. Defaults to name when omitted.",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc",
+                  "description": "Sort direction. Defaults to asc when sortBy is supplied.",
+                  "disabled": true
                 }
               ]
             },
@@ -31839,6 +32574,18 @@
                       "key": "limit",
                       "value": "12",
                       "description": "Items per page. Maximum 50.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "name",
+                      "description": "Administrative table field to sort by. Defaults to name when omitted.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "Sort direction. Defaults to asc when sortBy is supplied.",
                       "disabled": true
                     }
                   ]
@@ -31891,6 +32638,18 @@
                       "value": "12",
                       "description": "Items per page. Maximum 50.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "name",
+                      "description": "Administrative table field to sort by. Defaults to name when omitted.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "Sort direction. Defaults to asc when sortBy is supplied.",
+                      "disabled": true
                     }
                   ]
                 },
@@ -31942,6 +32701,18 @@
                       "value": "12",
                       "description": "Items per page. Maximum 50.",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "name",
+                      "description": "Administrative table field to sort by. Defaults to name when omitted.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "Sort direction. Defaults to asc when sortBy is supplied.",
+                      "disabled": true
                     }
                   ]
                 },
@@ -31992,6 +32763,18 @@
                       "key": "limit",
                       "value": "12",
                       "description": "Items per page. Maximum 50.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "name",
+                      "description": "Administrative table field to sort by. Defaults to name when omitted.",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "Sort direction. Defaults to asc when sortBy is supplied.",
                       "disabled": true
                     }
                   ]
@@ -34771,10 +35554,22 @@
                   "value": "replace-status",
                   "description": "",
                   "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "questionAr",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc",
+                  "description": "",
+                  "disabled": true
                 }
               ]
             },
-            "description": "ADMIN or SUPER_ADMIN only. GLOBAL requires no parentId; every resource scope requires its current content UUID. Includes drafts, published, and archived entries through bounded pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Scoped administrative FAQ collection.\n400: FAQ validation or parent relationship error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and a trusted origin are required."
+            "description": "ADMIN or SUPER_ADMIN only. GLOBAL requires no parentId; every resource scope requires its current content UUID. Includes drafts, published, and archived entries through bounded pagination. sortBy supports questionAr, status, displayOrder, createdAt, or updatedAt; sortOrder is asc or desc, with id as the stable tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Scoped administrative FAQ collection.\n400: FAQ validation or parent relationship error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and a trusted origin are required."
           },
           "response": [
             {
@@ -34829,10 +35624,22 @@
                       "value": "replace-status",
                       "description": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "questionAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. GLOBAL requires no parentId; every resource scope requires its current content UUID. Includes drafts, published, and archived entries through bounded pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Scoped administrative FAQ collection.\n400: FAQ validation or parent relationship error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and a trusted origin are required."
+                "description": "ADMIN or SUPER_ADMIN only. GLOBAL requires no parentId; every resource scope requires its current content UUID. Includes drafts, published, and archived entries through bounded pagination. sortBy supports questionAr, status, displayOrder, createdAt, or updatedAt; sortOrder is asc or desc, with id as the stable tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Scoped administrative FAQ collection.\n400: FAQ validation or parent relationship error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and a trusted origin are required."
               },
               "status": "OK",
               "code": 200,
@@ -34898,10 +35705,22 @@
                       "value": "replace-status",
                       "description": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "questionAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. GLOBAL requires no parentId; every resource scope requires its current content UUID. Includes drafts, published, and archived entries through bounded pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Scoped administrative FAQ collection.\n400: FAQ validation or parent relationship error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and a trusted origin are required."
+                "description": "ADMIN or SUPER_ADMIN only. GLOBAL requires no parentId; every resource scope requires its current content UUID. Includes drafts, published, and archived entries through bounded pagination. sortBy supports questionAr, status, displayOrder, createdAt, or updatedAt; sortOrder is asc or desc, with id as the stable tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Scoped administrative FAQ collection.\n400: FAQ validation or parent relationship error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and a trusted origin are required."
               },
               "status": "Bad Request",
               "code": 400,
@@ -34967,10 +35786,22 @@
                       "value": "replace-status",
                       "description": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "questionAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. GLOBAL requires no parentId; every resource scope requires its current content UUID. Includes drafts, published, and archived entries through bounded pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Scoped administrative FAQ collection.\n400: FAQ validation or parent relationship error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and a trusted origin are required."
+                "description": "ADMIN or SUPER_ADMIN only. GLOBAL requires no parentId; every resource scope requires its current content UUID. Includes drafts, published, and archived entries through bounded pagination. sortBy supports questionAr, status, displayOrder, createdAt, or updatedAt; sortOrder is asc or desc, with id as the stable tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Scoped administrative FAQ collection.\n400: FAQ validation or parent relationship error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and a trusted origin are required."
               },
               "status": "Unauthorized",
               "code": 401,
@@ -35036,10 +35867,22 @@
                       "value": "replace-status",
                       "description": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "questionAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. GLOBAL requires no parentId; every resource scope requires its current content UUID. Includes drafts, published, and archived entries through bounded pagination.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Scoped administrative FAQ collection.\n400: FAQ validation or parent relationship error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and a trusted origin are required."
+                "description": "ADMIN or SUPER_ADMIN only. GLOBAL requires no parentId; every resource scope requires its current content UUID. Includes drafts, published, and archived entries through bounded pagination. sortBy supports questionAr, status, displayOrder, createdAt, or updatedAt; sortOrder is asc or desc, with id as the stable tie-breaker.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nRead-only operation.\n\nExpected responses:\n200: Scoped administrative FAQ collection.\n400: FAQ validation or parent relationship error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and a trusted origin are required."
               },
               "status": "Forbidden",
               "code": 403,
@@ -36595,6 +37438,12 @@
                   "disabled": true
                 },
                 {
+                  "key": "academicMajorId",
+                  "value": "replace-academicMajorId",
+                  "description": "",
+                  "disabled": true
+                },
+                {
                   "key": "status",
                   "value": "replace-status",
                   "description": "",
@@ -36670,6 +37519,12 @@
                     {
                       "key": "faculty",
                       "value": "replace-faculty",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "academicMajorId",
+                      "value": "replace-academicMajorId",
                       "description": "",
                       "disabled": true
                     },
@@ -36764,6 +37619,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "academicMajorId",
+                      "value": "replace-academicMajorId",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
                       "key": "status",
                       "value": "replace-status",
                       "description": "",
@@ -36854,6 +37715,12 @@
                       "disabled": true
                     },
                     {
+                      "key": "academicMajorId",
+                      "value": "replace-academicMajorId",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
                       "key": "status",
                       "value": "replace-status",
                       "description": "",
@@ -36940,6 +37807,12 @@
                     {
                       "key": "faculty",
                       "value": "replace-faculty",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "academicMajorId",
+                      "value": "replace-academicMajorId",
                       "description": "",
                       "disabled": true
                     },
@@ -38122,6 +38995,18 @@
                   "value": "الدراسة",
                   "description": "",
                   "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "nameAr",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc",
+                  "description": "",
+                  "disabled": true
                 }
               ]
             },
@@ -38166,6 +39051,18 @@
                     {
                       "key": "search",
                       "value": "الدراسة",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
                       "description": "",
                       "disabled": true
                     }
@@ -38225,6 +39122,18 @@
                       "value": "الدراسة",
                       "description": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
@@ -38282,6 +39191,18 @@
                       "value": "الدراسة",
                       "description": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
@@ -38337,6 +39258,18 @@
                     {
                       "key": "search",
                       "value": "الدراسة",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
                       "description": "",
                       "disabled": true
                     }
@@ -39695,6 +40628,18 @@
                   "value": "replace-countryId",
                   "description": "",
                   "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "nameAr",
+                  "description": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "asc",
+                  "description": "",
+                  "disabled": true
                 }
               ]
             },
@@ -39745,6 +40690,18 @@
                     {
                       "key": "countryId",
                       "value": "replace-countryId",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
                       "description": "",
                       "disabled": true
                     }
@@ -39810,6 +40767,18 @@
                       "value": "replace-countryId",
                       "description": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
@@ -39873,6 +40842,18 @@
                       "value": "replace-countryId",
                       "description": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
+                      "description": "",
+                      "disabled": true
                     }
                   ]
                 },
@@ -39934,6 +40915,18 @@
                     {
                       "key": "countryId",
                       "value": "replace-countryId",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "nameAr",
+                      "description": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "asc",
                       "description": "",
                       "disabled": true
                     }

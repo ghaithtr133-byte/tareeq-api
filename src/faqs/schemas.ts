@@ -34,6 +34,8 @@ export const adminFaqListQuerySchema = parentShape({
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional().default(50),
   status: publicationStatusSchema.optional(),
+  sortBy: z.enum(['questionAr', 'status', 'displayOrder', 'createdAt', 'updatedAt']).optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional(),
 })
 
 const faqTextFields = {

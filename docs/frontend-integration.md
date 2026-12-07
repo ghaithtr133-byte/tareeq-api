@@ -1,5 +1,29 @@
 # Frontend Integration Guide
 
+## Admin table sorting (TA-99)
+
+`sortBy` and `sortOrder` are Admin-only query parameters. `sortOrder` accepts `asc` or `desc` and defaults to `asc` when `sortBy` is supplied. Filtering is applied before ordering and pagination; every explicit order ends with `id ASC` for stable pages. Existing legacy `sort` parameters remain supported where already documented, but an explicit `sortBy` takes precedence.
+
+| Endpoint | Allowed `sortBy` | Default when omitted | Null ordering | Example |
+| --- | --- | --- | --- | --- |
+| `/admin/countries` | `nameAr`, `status`, `featured`, `createdAt`, `updatedAt` | existing content-list default | n/a | `?sortBy=nameAr&sortOrder=asc` |
+| `/admin/universities` | `nameAr`, `officialName`, `status`, `featured`, `createdAt`, `updatedAt` | existing content-list default | n/a | `?sortBy=officialName&sortOrder=desc` |
+| `/admin/scholarships` | `titleAr`, `status`, `applicationStatus`, `verifiedDeadline`, `featured`, `createdAt`, `updatedAt` | existing content-list default | `verifiedDeadline`: null last | `?sortBy=verifiedDeadline&sortOrder=asc` |
+| `/admin/services` | `titleAr`, `status`, `featured`, `createdAt`, `updatedAt` | existing content-list default | n/a | `?sortBy=updatedAt&sortOrder=desc` |
+| `/admin/articles` | `titleAr`, `status`, `featured`, `createdAt`, `updatedAt` | existing content-list default | n/a | `?sortBy=createdAt&sortOrder=desc` |
+| `/admin/faqs` | `questionAr`, `status`, `displayOrder`, `createdAt`, `updatedAt` | `displayOrder ASC, id ASC` | n/a | `?scope=GLOBAL&sortBy=questionAr&sortOrder=asc` |
+| `/admin/academic-majors` | `nameAr`, `nameEn`, `slug`, `category`, `createdAt`, `updatedAt` | `nameAr ASC, id ASC` | `nameEn`, `category`: null last | `?search=طب&sortBy=nameEn&sortOrder=desc` |
+| `/admin/cities` | `nameAr`, `nameEn`, `slug`, `countryId`, `createdAt`, `updatedAt` | `nameAr ASC, id ASC` | n/a | `?countryId=<uuid>&sortBy=nameAr&sortOrder=desc` |
+| `/admin/users` | `name`, `email`, `role`, `isActive` | `name ASC, id ASC` | n/a | `?sortBy=email&sortOrder=asc` |
+| `/admin/applications` | `fullName`, `email`, `applicationType`, `status`, `createdAt`, `updatedAt` | legacy `sort=newest` (`createdAt DESC, id ASC`) | n/a | `?sortBy=fullName&sortOrder=asc` |
+| `/admin/inquiries` | `fullName`, `email`, `subject`, `status`, `createdAt`, `updatedAt` | legacy `sort=newest` (`createdAt DESC, id ASC`) | n/a | `?sortBy=subject&sortOrder=desc` |
+
+About Us and Marketing are intentionally excluded: they are singleton/editorial resources rather than paginated Admin tables. Study-language and Scholarship-option catalog endpoints retain their explicit editorial `sortOrder`/code ordering and do not expose this table-sorting contract.
+
+## Top-level content publication media requirement (TA-116)
+
+For Countries, Universities, Scholarships, and Services, `imageUrl` and `imageAltAr` are individually optional in CREATE/PATCH so drafts remain valid. When entering `PUBLISHED`, at least one must exist in the final merged record. For Articles, the equivalent fields are `coverImageUrl` and `coverImageAltAr`. Image only, Arabic alternative text only, or both are valid; neither returns HTTP 400 `PUBLICATION_REQUIREMENTS_NOT_MET`, with both missing field paths in `error.details.fields`. Omitting a field during PATCH preserves its stored value.
+
 ## Quick Start — Connect Your Frontend
 
 Production uses these shared-site HTTPS domains:
@@ -167,6 +191,7 @@ GET  /admin/faqs                POST /admin/faqs
 PATCH /admin/faqs/{id}          DELETE /admin/faqs/{id}
 PATCH /admin/faqs/order
 GET  /universities/filter-options
+GET  /universities/{slug}/programs/filter-options
 GET  /universities/{slug}/programs
 GET  /admin/universities/{universityId}/programs
 POST /admin/universities/{universityId}/programs
@@ -525,6 +550,10 @@ Both operations return `{ success: true, data: { id } }`. `400` means the UUID o
 
 The same list/detail/status pattern exists under `/admin/inquiries`. Allowed workflow statuses are `NEW`, `IN_REVIEW`, `RESOLVED`, and `CLOSED`. Internal notes are private Admin fields.
 
+### Admin notification detail links
+
+Admin submission emails can link directly to the Dashboard only when the Backend deployment supplies the exact UI-route templates `ADMIN_APPLICATION_DETAILS_URL_TEMPLATE` and `ADMIN_INQUIRY_DETAILS_URL_TEMPLATE`. Each must be an HTTP(S) URL containing the literal `{id}` placeholder, which the Backend replaces with the submission UUID. The Dashboard team must provide its actual application and inquiry detail routes; the Backend does not infer or invent them. The application email label is `عرض طلب التقديم`; the inquiry label is `عرض الاستفسار`. Both links open in a new tab, and the plain-text alternative includes the same URL.
+
 ## Reusable FAQ Integration
 
 Homepage FAQs use the explicit `GLOBAL` scope. Resource pages use their existing slug automatically; do not ask an Admin to type a slug or URL:
@@ -656,12 +685,18 @@ Filter-option counts are distinct matching-University counts, not program counts
 Load verified public offerings independently from the University detail:
 
 ```ts
+const options = await publicApi.get(`/universities/${universitySlug}/programs/filter-options`, {
+  params: { faculty: selectedFaculty, search, page: 1, limit: 12 },
+})
+
 const programs = await publicApi.get(`/universities/${universitySlug}/programs`, {
-  params: { search, studyLevel, language, faculty, page: 1, limit: 12 },
+  params: { search, academicMajorId: selectedMajorId, studyLevel, language, faculty: selectedFaculty, page: 1, limit: 12 },
 })
 ```
 
 Only published programs under a published University are returned. Each item includes its exact Arabic/optional English program title, normalized Major, optional localized faculty, study level, teaching languages, optional paired duration fields, HTTPS official source, verification time, and first publication time. `tuition` is the newest academic-year schedule or `null`; `tuitionFees` contains all explicit schedules in descending academic-year order. Amounts are decimal strings and may be exactly `"0"`; never substitute zero when `tuition` is null.
+
+`GET /universities/{slug}/programs/filter-options` is public and returns independent paginated lists under `data.faculties` and `data.majors`. It only includes PUBLISHED programs for the requested PUBLISHED University. Faculty items have `{ value, nameAr, nameEn }`; use the exact returned `value` as `faculty` to refresh dependent majors. Academic-major items use their stable UUID `id`, which is sent as `academicMajorId` to the program list. `search` matches Arabic/English faculty and major names. A program without faculty names remains eligible for its major but never emits an empty faculty option. An empty collection is a successful `200` response with `{ items: [], pagination: { total: 0, totalPages: 0 } }`; a missing or unpublished University returns `404 CONTENT_NOT_FOUND`.
 
 For Admin data entry, load or create controlled catalogs, then create a program using UUIDs already held by the edit page:
 

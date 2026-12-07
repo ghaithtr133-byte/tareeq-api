@@ -83,7 +83,7 @@ describe('University Programs and advanced directory filters', () => {
         countryId: COUNTRY_ID, cityId: values.cityId ?? null, universityType: values.universityType ?? null,
         cityAr: values.cityId === clujId ? 'كلوج نابوكا' : values.cityId === bucharestId ? 'بوخارست' : 'مدينة تاريخية',
         cityEn: values.cityId === clujId ? 'Cluj-Napoca' : values.cityId === bucharestId ? 'Bucharest' : 'Legacy City',
-        overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', status: values.status ?? 'PUBLISHED', featured: slug === 'bucharest-medical',
+        overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', imageAltAr: 'صورة الجامعة', status: values.status ?? 'PUBLISHED', featured: slug === 'bucharest-medical',
       }, ADMIN_ID)
       directoryRepository.addUniversity({
         id: record.id, slug, status: (values.status ?? 'PUBLISHED'), nameAr: String(record.nameAr), nameEn: String(record.nameEn),
@@ -98,7 +98,12 @@ describe('University Programs and advanced directory filters', () => {
     draftUniversityId = await createUniversity('draft-university', { cityId: bucharestId, universityType: 'PUBLIC', status: 'DRAFT' })
 
     const createProgram = (universityId: string, academicMajorId: string, studyLevel: 'BACHELORS' | 'MASTERS', languages: Array<'ENGLISH' | 'ROMANIAN' | 'GERMAN'>, status: 'DRAFT' | 'PUBLISHED' = 'PUBLISHED') =>
-      directoryService.createProgram({ universityId, academicMajorId, nameAr: `${academicMajorId}-${studyLevel}`, studyLevel, languages, status, officialSourceUrl: `https://example.edu/${universityId}/${academicMajorId}/${studyLevel}`, verifiedAt: new Date('2026-11-01T12:00:00.000Z') }, ADMIN_ID)
+      directoryService.createProgram({
+        universityId, academicMajorId, nameAr: `${academicMajorId}-${studyLevel}`, studyLevel, languages, status,
+        facultyNameAr: academicMajorId === medicineId ? 'كلية الطب' : 'كلية الهندسة',
+        facultyNameEn: academicMajorId === medicineId ? 'Faculty of Medicine' : 'Faculty of Engineering',
+        officialSourceUrl: `https://example.edu/${universityId}/${academicMajorId}/${studyLevel}`, verifiedAt: new Date('2026-11-01T12:00:00.000Z'),
+      }, ADMIN_ID)
     medicineBachelorsId = (await createProgram(universityOneId, medicineId, 'BACHELORS', ['ENGLISH', 'ROMANIAN'])).id
     await createProgram(universityOneId, engineeringId, 'MASTERS', ['GERMAN'])
     await createProgram(universityTwoId, medicineId, 'MASTERS', ['ENGLISH'])
@@ -120,6 +125,7 @@ describe('University Programs and advanced directory filters', () => {
       studyLevel: values.studyLevel ?? 'BACHELORS', fundingType: 'FULL', summaryAr: 'ملخص المنحة', requirementsAr: 'متطلبات', descriptionAr: 'وصف',
       applicationStatus: values.applicationStatus ?? 'OPEN', verifiedDeadline: values.verifiedDeadline ?? null,
       officialSourceUrl: values.status === 'DRAFT' || values.status === 'ARCHIVED' ? null : `https://example.edu/scholarships/${slug}`,
+      imageAltAr: 'صورة المنحة',
       status: values.status ?? 'PUBLISHED',
     }, ADMIN_ID)).id
 
@@ -292,6 +298,32 @@ describe('University Programs and advanced directory filters', () => {
     expect((await app.request('/api/v1/universities/draft-university/programs')).status).toBe(404)
   })
 
+  it('lists bounded published program faculty and major options, with dependent major filtering', async () => {
+    await directoryService.createProgram({
+      universityId: universityOneId, academicMajorId: medicineId, nameAr: 'برنامج طب بلا كلية', studyLevel: 'BACHELORS',
+      languages: ['ENGLISH'], status: 'PUBLISHED', officialSourceUrl: 'https://example.edu/program-without-faculty', verifiedAt: new Date('2026-11-01T12:00:00.000Z'),
+    }, ADMIN_ID)
+
+    const response = await app.request('/api/v1/universities/bucharest-medical/programs/filter-options?limit=1')
+    expect(response.status).toBe(200)
+    const body = await response.json() as { data: {
+      faculties: { items: Array<{ value: string; nameAr: string | null; nameEn: string | null }>; pagination: { total: number; totalPages: number } }
+      majors: { items: Array<{ id: string }>; pagination: { total: number; totalPages: number } }
+    } }
+    expect(body.data.faculties.pagination).toEqual({ total: 2, totalPages: 2, page: 1, limit: 1 })
+    expect(body.data.majors.pagination).toEqual({ total: 2, totalPages: 2, page: 1, limit: 1 })
+    expect(body.data.faculties.items[0]).toMatchObject({ value: 'كلية الطب', nameAr: 'كلية الطب', nameEn: 'Faculty of Medicine' })
+
+    const dependent = await app.request(`/api/v1/universities/bucharest-medical/programs/filter-options?faculty=${encodeURIComponent('كلية الهندسة')}&search=الهندسة`)
+    expect(dependent.status).toBe(200)
+    await expect(dependent.json()).resolves.toMatchObject({ data: { majors: { items: [{ id: engineeringId }], pagination: { total: 1 } } } })
+
+    const exactMajor = await app.request(`/api/v1/universities/bucharest-medical/programs?academicMajorId=${engineeringId}`)
+    await expect(exactMajor.json()).resolves.toMatchObject({ data: { items: [{ academicMajor: { id: engineeringId } }], pagination: { total: 1 } } })
+    expect((await app.request('/api/v1/universities/bucharest-medical/programs?academicMajorId=not-a-uuid')).status).toBe(400)
+    expect((await app.request('/api/v1/universities/draft-university/programs/filter-options')).status).toBe(404)
+  })
+
   it('returns self-excluding dynamic facets with distinct University counts', async () => {
     const response = await app.request('/api/v1/universities/filter-options?major=medicine&language=ENGLISH')
     expect(response.status).toBe(200)
@@ -309,6 +341,21 @@ describe('University Programs and advanced directory filters', () => {
     expect((await adminRequest(`/api/v1/admin/universities/${universityOneId}/programs`, 'GET', undefined, 'SUPER_ADMIN')).status).toBe(200)
     expect((await adminRequest('/api/v1/admin/academic-majors')).status).toBe(200)
     expect((await adminRequest('/api/v1/admin/cities')).status).toBe(200)
+
+    const nullableMajor = directoryRepository.majors.find(({ id }) => id === medicineId)
+    if (!nullableMajor) throw new Error('Missing major fixture.')
+    nullableMajor.category = null
+    const majorAscending = await adminRequest('/api/v1/admin/academic-majors?sortBy=category&sortOrder=asc&limit=1&page=1')
+    const majorDescending = await adminRequest('/api/v1/admin/academic-majors?sortBy=category&sortOrder=desc&limit=1&page=1')
+    const cityAscending = await adminRequest('/api/v1/admin/cities?search=بوخارست&sortBy=nameAr&sortOrder=asc&limit=1&page=1')
+    const cityDescending = await adminRequest('/api/v1/admin/cities?sortBy=nameEn&sortOrder=desc&limit=1&page=1')
+    expect(majorAscending.status).toBe(200)
+    expect(majorDescending.status).toBe(200)
+    await expect(majorAscending.json()).resolves.toMatchObject({ data: { pagination: { total: 2, totalPages: 2 } } })
+    expect(cityAscending.status).toBe(200)
+    expect(cityDescending.status).toBe(200)
+    expect((await adminRequest('/api/v1/admin/academic-majors?sortBy=unsafe')).status).toBe(400)
+    expect((await adminRequest('/api/v1/admin/cities?sortBy=unsafe')).status).toBe(400)
 
     const majorCreated = await adminRequest('/api/v1/admin/academic-majors', 'POST', { slug: 'law', nameAr: 'القانون', nameEn: 'Law', category: 'Social Sciences' })
     expect(majorCreated.status).toBe(201)

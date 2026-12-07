@@ -68,10 +68,16 @@ export class PrismaEmailNotificationRepository implements EmailNotificationRepos
       where: { id: { in: ids } },
       include: {
         application: {
-          select: { id: true, applicationType: true, fullName: true, createdAt: true },
+          select: {
+            id: true, applicationType: true, fullName: true, email: true,
+            phone: true, message: true, studyLevel: true, intendedMajor: true, createdAt: true,
+          },
         },
         inquiry: {
-          select: { id: true, fullName: true, createdAt: true },
+          select: {
+            id: true, fullName: true, email: true, phone: true,
+            subject: true, message: true, createdAt: true,
+          },
         },
         adminUser: { select: { isActive: true } },
       },

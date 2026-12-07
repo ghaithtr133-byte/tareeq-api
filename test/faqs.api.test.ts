@@ -252,6 +252,19 @@ describe('reusable FAQ management', () => {
     log.mockRestore()
   })
 
+  it('sorts scoped Admin FAQs after filtering and rejects unsupported sort fields', async () => {
+    await createFaq({ questionAr: 'ألف', answerAr: 'إجابة ألف', status: 'PUBLISHED' })
+    await createFaq({ questionAr: 'باء', answerAr: 'إجابة باء', status: 'DRAFT' })
+    await createFaq({ questionAr: 'تاء', answerAr: 'إجابة تاء', status: 'PUBLISHED' })
+    const ascending = await adminRequest('/api/v1/admin/faqs?scope=GLOBAL&status=PUBLISHED&sortBy=questionAr&sortOrder=asc&limit=1')
+    const descending = await adminRequest('/api/v1/admin/faqs?scope=GLOBAL&status=PUBLISHED&sortBy=questionAr&sortOrder=desc&limit=1')
+    expect(ascending.status).toBe(200)
+    expect(descending.status).toBe(200)
+    await expect(ascending.json()).resolves.toMatchObject({ data: { items: [{ questionAr: 'ألف' }], pagination: { total: 2, totalPages: 2 } } })
+    await expect(descending.json()).resolves.toMatchObject({ data: { items: [{ questionAr: 'تاء' }] } })
+    expect((await adminRequest('/api/v1/admin/faqs?scope=GLOBAL&sortBy=unknown')).status).toBe(400)
+  })
+
   it('documents all five public and four administrative FAQ operations', async () => {
     const document = await (await app.request('/openapi.json')).json() as { paths: Record<string, Record<string, unknown>> }
     const publicPaths = [

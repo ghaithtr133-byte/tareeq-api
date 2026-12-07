@@ -81,13 +81,13 @@ describe.runIf(shouldRun)('content PostgreSQL integration', () => {
     }, actorAdminId))
     const university = track('universities', await service.create('universities', {
       nameAr: 'جامعة اختبار التكامل', officialName: 'Integration University', slug: slug('university'),
-      countryId: country.id, cityAr: 'مدينة', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', status: 'PUBLISHED', featured: false,
+      countryId: country.id, cityAr: 'مدينة', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة', imageAltAr: 'صورة الجامعة', status: 'PUBLISHED', featured: false,
     }, actorAdminId))
     const scholarship = track('scholarships', await service.create('scholarships', {
       titleAr: 'منحة اختبار التكامل', slug: slug('scholarship'), countryId: country.id,
       universityId: university.id, studyLevel: 'MASTERS', fundingType: 'FULL',
       summaryAr: 'ملخص المنحة', requirementsAr: 'متطلبات', descriptionAr: 'وصف', officialSourceUrl: 'https://example.edu/integration',
-      applicationStatus: 'OPEN', status: 'PUBLISHED', featured: true,
+      applicationStatus: 'OPEN', imageAltAr: 'صورة المنحة', status: 'PUBLISHED', featured: true,
     }, actorAdminId))
     const draftService = track('services', await service.create('services', {
       titleAr: 'خدمة اختبار التكامل', slug: slug('service'), summaryAr: 'ملخص',
@@ -95,12 +95,12 @@ describe.runIf(shouldRun)('content PostgreSQL integration', () => {
     }, actorAdminId))
     const publishedService = track('services', await service.create('services', {
       titleAr: 'خدمة منشورة لاختبار التكامل', slug: slug('published-service'), summaryAr: 'ملخص',
-      descriptionAr: 'وصف', status: 'PUBLISHED', featured: false,
+      descriptionAr: 'وصف', imageAltAr: 'صورة الخدمة', status: 'PUBLISHED', featured: false,
     }, actorAdminId))
     const article = track('articles', await service.create('articles', {
       titleAr: 'مقال اختبار التكامل', slug: slug('article'), summaryAr: 'ملخص',
       bodyAr: [{ type: 'paragraph', text: 'نص' }], countryId: country.id,
-      universityId: university.id, scholarshipId: scholarship.id, status: 'PUBLISHED', featured: true,
+      universityId: university.id, scholarshipId: scholarship.id, coverImageAltAr: 'صورة المقال', status: 'PUBLISHED', featured: true,
     }, actorAdminId))
 
     // The route-level schema test proves omitted status stays absent. These
@@ -135,7 +135,7 @@ describe.runIf(shouldRun)('content PostgreSQL integration', () => {
     const updated = await service.update(
       'services',
       draftService.id,
-      { status: 'PUBLISHED' },
+      { status: 'PUBLISHED', imageAltAr: 'صورة الخدمة' },
       actorAdminId,
     )
     expect(updated.status).toBe('PUBLISHED')
@@ -177,7 +177,7 @@ describe.runIf(shouldRun)('content PostgreSQL integration', () => {
     try {
       const staleSlugChange = service.update('articles', article.id, { slug: slug('racing-slug') }, actorAdminId)
       await slugSnapshotReached
-      await expect(service.update('articles', article.id, { status: 'PUBLISHED' }, actorAdminId)).resolves.toMatchObject({ status: 'PUBLISHED' })
+      await expect(service.update('articles', article.id, { status: 'PUBLISHED', coverImageAltAr: 'صورة المقال' }, actorAdminId)).resolves.toMatchObject({ status: 'PUBLISHED' })
       await expect(staleSlugChange).rejects.toMatchObject({ status: 409, code: 'CONTENT_UPDATE_CONFLICT' })
     } finally {
       repository.update = originalUpdate
@@ -219,7 +219,7 @@ describe.runIf(shouldRun)('content PostgreSQL integration', () => {
     }, actorAdminId))
     const independentUniversity = track('universities', await service.create('universities', {
       nameAr: 'جامعة مستقلة', officialName: 'Independent Integration University', slug: slug('independent-university'),
-      countryId: universityCountry.id, cityAr: 'مدينة', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة المستقلة',
+      countryId: universityCountry.id, cityAr: 'مدينة', overviewAr: 'نظرة عامة', summaryAr: 'ملخص الجامعة المستقلة', imageAltAr: 'صورة الجامعة',
       status: 'PUBLISHED', featured: false,
     }, actorAdminId))
     const secondCountry = track('countries', await service.create('countries', {
@@ -238,12 +238,12 @@ describe.runIf(shouldRun)('content PostgreSQL integration', () => {
     const open = track('scholarships', await service.create('scholarships', {
       titleAr: 'منحة مفتوحة مرتبطة', slug: slug('related-open'), studyLevel: 'MASTERS', fundingType: 'FULL',
       summaryAr: 'ملخص المنحة المفتوحة', requirementsAr: 'متطلبات', descriptionAr: 'وصف', officialSourceUrl: 'https://example.edu/related-open',
-      applicationStatus: 'OPEN', status: 'PUBLISHED',
+      applicationStatus: 'OPEN', imageAltAr: 'صورة المنحة', status: 'PUBLISHED',
     }, actorAdminId))
     const closed = track('scholarships', await service.create('scholarships', {
       titleAr: 'منحة مغلقة مرتبطة', slug: slug('related-closed'), studyLevel: 'MASTERS', fundingType: 'FULL',
       summaryAr: 'ملخص المنحة المغلقة', requirementsAr: 'متطلبات', descriptionAr: 'وصف', officialSourceUrl: 'https://example.edu/related-closed',
-      applicationStatus: 'OPEN', verifiedDeadline: '2000-01-01T00:00:00.000Z', status: 'PUBLISHED',
+      applicationStatus: 'OPEN', verifiedDeadline: '2000-01-01T00:00:00.000Z', imageAltAr: 'صورة المنحة', status: 'PUBLISHED',
     }, actorAdminId))
     const draft = track('scholarships', await service.create('scholarships', {
       titleAr: 'منحة مسودة مرتبطة', slug: slug('related-draft'), studyLevel: 'MASTERS', fundingType: 'FULL',
@@ -251,7 +251,7 @@ describe.runIf(shouldRun)('content PostgreSQL integration', () => {
     }, actorAdminId))
     const article = track('articles', await service.create('articles', {
       titleAr: 'مقال بمنح متعددة', slug: slug('multiple-related'), summaryAr: 'ملخص',
-      bodyAr: [{ type: 'paragraph', text: 'نص' }], scholarshipIds: [closed.id, draft.id, open.id],
+      bodyAr: [{ type: 'paragraph', text: 'نص' }], scholarshipIds: [closed.id, draft.id, open.id], coverImageAltAr: 'صورة المقال',
       status: 'PUBLISHED',
     }, actorAdminId))
 
@@ -288,7 +288,7 @@ describe.runIf(shouldRun)('content PostgreSQL integration', () => {
     createdIds.get('services')?.push(legacy.id)
     const current = track('services', await timedService.create('services', {
       titleAr: 'خدمة مميزة حديثة', slug: slug('current-featured-service'), summaryAr: 'ملخص', descriptionAr: 'وصف',
-      featured: true, status: 'PUBLISHED',
+      featured: true, status: 'PUBLISHED', imageAltAr: 'صورة الخدمة',
     }, actorAdminId))
     expect(current.featuredAt).toEqual(clock)
     const featured = await timedService.list('services', { page: 1, limit: 50, featured: true }, true)

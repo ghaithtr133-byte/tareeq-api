@@ -22,6 +22,8 @@ export type FaqListQuery = FaqParent & {
   page: number
   limit: number
   status?: PublicationStatus
+  sortBy?: 'questionAr' | 'status' | 'displayOrder' | 'createdAt' | 'updatedAt'
+  sortOrder?: 'asc' | 'desc'
 }
 
 export type FaqCreateInput = FaqParent & {

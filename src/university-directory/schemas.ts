@@ -40,11 +40,25 @@ const programFilterFields = {
   studyLevel: programStudyLevelSchema.optional(),
   language: teachingLanguageSchema.optional(),
   faculty: z.string().trim().min(1).max(200).optional(),
+  academicMajorId: z.uuid().optional(),
 }
 export const programListQuerySchema = z.object(programFilterFields).strict()
 export const adminProgramListQuerySchema = z.object({ ...programFilterFields, status: publicationStatusSchema.optional() }).strict()
-export const majorListQuerySchema = z.object({ ...pageFields, search: searchSchema }).strict()
-export const cityListQuerySchema = z.object({ ...pageFields, search: searchSchema, countryId: z.uuid().optional() }).strict()
+export const programFilterOptionsQuerySchema = z.object({
+  ...pageFields,
+  faculty: z.string().trim().min(1).max(200).optional().openapi({ description: 'Exact faculty filter value returned by this endpoint; narrows available majors.' }),
+  search: searchSchema.openapi({ description: 'Case-insensitive search across faculty and academic-major Arabic/English names.' }),
+}).strict()
+export const majorListQuerySchema = z.object({
+  ...pageFields, search: searchSchema,
+  sortBy: z.enum(['nameAr', 'nameEn', 'slug', 'category', 'createdAt', 'updatedAt']).optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional(),
+}).strict()
+export const cityListQuerySchema = z.object({
+  ...pageFields, search: searchSchema, countryId: z.uuid().optional(),
+  sortBy: z.enum(['nameAr', 'nameEn', 'slug', 'countryId', 'createdAt', 'updatedAt']).optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional(),
+}).strict()
 export const universitySlugParamSchema = z.object({ slug: directorySlugSchema })
 export const universityIdParamSchema = z.object({ universityId: z.uuid() })
 export const directoryIdParamSchema = z.object({ id: z.uuid() })
@@ -141,6 +155,12 @@ export const studyLanguageListResponseSchema = successEnvelopeSchema(z.object({ 
 export const studyLanguageResponseSchema = successEnvelopeSchema(studyLanguageRecordSchema).openapi('StudyLanguageResponse')
 
 const facetSchema = z.object({ value: z.string(), count: z.number().int().min(1) })
+const programFacultyOptionSchema = z.object({ value: z.string(), nameAr: z.string().nullable(), nameEn: z.string().nullable() })
+const programFilterOptionsPageSchema = z.object({ page: z.number().int(), limit: z.number().int(), total: z.number().int(), totalPages: z.number().int() })
+export const programFilterOptionsResponseSchema = successEnvelopeSchema(z.object({
+  faculties: z.object({ items: z.array(programFacultyOptionSchema), pagination: programFilterOptionsPageSchema }),
+  majors: z.object({ items: z.array(majorSchema), pagination: programFilterOptionsPageSchema }),
+})).openapi('UniversityProgramFilterOptionsResponse')
 export const filterOptionsResponseSchema = successEnvelopeSchema(z.object({
   majors: z.array(facetSchema.extend({ id: z.uuid(), slug: z.string(), nameAr: z.string(), nameEn: z.string(), category: z.string().nullable() })),
   studyLevels: z.array(facetSchema), languages: z.array(facetSchema),

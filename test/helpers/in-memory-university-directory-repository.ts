@@ -8,6 +8,8 @@ import type {
   CatalogOption,
   FilterOptions,
   ProgramCreateInput,
+  ProgramFilterOptions,
+  ProgramFilterOptionsQuery,
   ProgramListQuery,
   ProgramUpdateInput,
   UniversityDirectoryFilters,
@@ -70,6 +72,7 @@ export class InMemoryUniversityDirectoryRepository implements UniversityDirector
       program.universityId === universityId &&
       (!query.status || program.status === query.status) &&
       (!query.studyLevel || program.studyLevel === query.studyLevel) &&
+      (!query.academicMajorId || program.academicMajorId === query.academicMajorId) &&
       (!query.language || program.languages.includes(query.language)) &&
       (!query.faculty || textIncludes(program.facultyNameAr, query.faculty) || textIncludes(program.facultyNameEn, query.faculty)) &&
       (!query.search || [program.nameAr, program.nameEn, program.academicMajor.nameAr, program.academicMajor.nameEn].some((value) => textIncludes(value, query.search!))) &&
@@ -77,6 +80,27 @@ export class InMemoryUniversityDirectoryRepository implements UniversityDirector
     ).sort((left, right) => (left.nameAr ?? '').localeCompare(right.nameAr ?? '', 'ar') || left.academicMajor.nameAr.localeCompare(right.academicMajor.nameAr, 'ar') || left.studyLevel.localeCompare(right.studyLevel) || left.id.localeCompare(right.id))
     const total = items.length
     return { items: items.slice((query.page - 1) * query.limit, query.page * query.limit).map(copyProgram), total }
+  }
+
+  async programFilterOptions(universityId: string, query: ProgramFilterOptionsQuery): Promise<ProgramFilterOptions> {
+    const options = this.programs.filter((program) =>
+      program.universityId === universityId && program.status === 'PUBLISHED' &&
+      this.universities.some((university) => university.id === universityId && university.status === 'PUBLISHED') &&
+      (!query.search || [program.facultyNameAr, program.facultyNameEn, program.academicMajor.nameAr, program.academicMajor.nameEn].some((value) => textIncludes(value, query.search!))),
+    )
+    const faculties = [...new Map(options
+      .filter((program) => program.facultyNameAr || program.facultyNameEn)
+      .map((program) => {
+        const value = program.facultyNameAr ?? program.facultyNameEn!
+        return [value, { value, nameAr: program.facultyNameAr, nameEn: program.facultyNameEn }] as const
+      })).values()]
+      .sort((left, right) => left.value.localeCompare(right.value, 'ar'))
+    const majors = [...new Map(options
+      .filter((program) => !query.faculty || program.facultyNameAr === query.faculty || program.facultyNameEn === query.faculty)
+      .map((program) => [program.academicMajor.id, { ...program.academicMajor }] as const)).values()]
+      .sort((left, right) => left.nameAr.localeCompare(right.nameAr, 'ar') || left.id.localeCompare(right.id))
+    const offset = (query.page - 1) * query.limit
+    return { faculties: { items: faculties.slice(offset, offset + query.limit), total: faculties.length }, majors: { items: majors.slice(offset, offset + query.limit), total: majors.length } }
   }
 
   async createProgram(input: ProgramCreateInput, actorAdminId: string, now: Date) {
@@ -180,7 +204,16 @@ export class InMemoryUniversityDirectoryRepository implements UniversityDirector
   }
 
   async listMajors(query: CatalogListQuery) {
-    const items = this.majors.filter((major) => !query.search || [major.slug, major.nameAr, major.nameEn, major.category].some((value) => textIncludes(value, query.search!))).sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar') || a.id.localeCompare(b.id))
+    const compare = (a: AcademicMajorRecord, b: AcademicMajorRecord) => {
+      if (!query.sortBy) return a.nameAr.localeCompare(b.nameAr, 'ar') || a.id.localeCompare(b.id)
+      const direction = query.sortOrder === 'desc' ? -1 : 1
+      const left = a[query.sortBy as keyof AcademicMajorRecord]
+      const right = b[query.sortBy as keyof AcademicMajorRecord]
+      if (left == null || right == null) return left == null && right == null ? a.id.localeCompare(b.id) : left == null ? 1 : -1
+      const result = left instanceof Date && right instanceof Date ? left.getTime() - right.getTime() : String(left).localeCompare(String(right), 'ar')
+      return result * direction || a.id.localeCompare(b.id)
+    }
+    const items = this.majors.filter((major) => !query.search || [major.slug, major.nameAr, major.nameEn, major.category].some((value) => textIncludes(value, query.search!))).sort(compare)
     return { items: items.slice((query.page - 1) * query.limit, query.page * query.limit), total: items.length }
   }
   async createMajor(input: Pick<AcademicMajorRecord, 'slug' | 'nameAr' | 'nameEn' | 'category'>, actorAdminId: string) {
@@ -208,7 +241,16 @@ export class InMemoryUniversityDirectoryRepository implements UniversityDirector
     return { outcome: 'DELETED' as const }
   }
   async listCities(query: CatalogListQuery) {
-    const items = this.cities.filter((city) => (!query.countryId || city.countryId === query.countryId) && (!query.search || [city.slug, city.nameAr, city.nameEn].some((value) => textIncludes(value, query.search!)))).sort((a, b) => a.nameAr.localeCompare(b.nameAr, 'ar') || a.id.localeCompare(b.id))
+    const compare = (a: CityRecord, b: CityRecord) => {
+      if (!query.sortBy) return a.nameAr.localeCompare(b.nameAr, 'ar') || a.id.localeCompare(b.id)
+      const direction = query.sortOrder === 'desc' ? -1 : 1
+      const left = a[query.sortBy as keyof CityRecord]
+      const right = b[query.sortBy as keyof CityRecord]
+      if (left == null || right == null) return left == null && right == null ? a.id.localeCompare(b.id) : left == null ? 1 : -1
+      const result = left instanceof Date && right instanceof Date ? left.getTime() - right.getTime() : String(left).localeCompare(String(right), 'ar')
+      return result * direction || a.id.localeCompare(b.id)
+    }
+    const items = this.cities.filter((city) => (!query.countryId || city.countryId === query.countryId) && (!query.search || [city.slug, city.nameAr, city.nameEn].some((value) => textIncludes(value, query.search!)))).sort(compare)
     return { items: items.slice((query.page - 1) * query.limit, query.page * query.limit), total: items.length }
   }
   async createCity(input: Pick<CityRecord, 'countryId' | 'slug' | 'nameAr' | 'nameEn'>, actorAdminId: string) {

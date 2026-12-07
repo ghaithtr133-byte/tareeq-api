@@ -104,10 +104,13 @@ export class PrismaFaqRepository implements FaqRepository {
       ...(publicOnly ? { status: 'PUBLISHED' as const } : query.status ? { status: query.status } : {}),
     }
     const prisma = getPrisma()
+    const orderBy: Prisma.FaqEntryOrderByWithRelationInput[] = !publicOnly && query.sortBy
+      ? [{ [query.sortBy]: query.sortOrder ?? 'asc' }, { id: 'asc' }]
+      : [{ displayOrder: 'asc' }, { id: 'asc' }]
     const [items, total] = await Promise.all([
       prisma.faqEntry.findMany({
         where,
-        orderBy: [{ displayOrder: 'asc' }, { id: 'asc' }],
+        orderBy,
         skip: (query.page - 1) * query.limit,
         take: query.limit,
       }),

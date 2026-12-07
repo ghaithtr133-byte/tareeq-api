@@ -128,9 +128,15 @@ export const applicationListQuerySchema = z.object({
   applicationType: studentApplicationTypeSchema.optional().openapi({
     description: 'Filter by application type.',
   }),
+  sortBy: z.enum(['fullName', 'email', 'applicationType', 'status', 'createdAt', 'updatedAt']).optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional(),
 }).strict()
 
-export const inquiryListQuerySchema = z.object(pageQuery).strict()
+export const inquiryListQuerySchema = z.object({
+  ...pageQuery,
+  sortBy: z.enum(['fullName', 'email', 'subject', 'status', 'createdAt', 'updatedAt']).optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional(),
+}).strict()
 
 export const submissionUuidParamSchema = z.object({
   id: z.uuid().openapi({

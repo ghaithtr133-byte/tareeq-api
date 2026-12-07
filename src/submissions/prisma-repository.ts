@@ -22,6 +22,10 @@ const orderByFor = (sort: SubmissionListQuery['sort']) => {
   }
 }
 
+const explicitOrderBy = (query: SubmissionListQuery) => query.sortBy
+  ? [{ [query.sortBy]: query.sortOrder ?? 'asc' }, { id: 'asc' as const }]
+  : undefined
+
 const asApplication = (value: unknown) => value as StudentApplicationRecord
 const asInquiry = (value: unknown) => value as GeneralInquiryRecord
 const EMAIL_RETRY_WINDOW_MS = 23 * 60 * 60 * 1_000
@@ -197,7 +201,7 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
     const [items, total] = await Promise.all([
       prisma.studentApplication.findMany({
         where,
-        orderBy: orderByFor(query.sort),
+        orderBy: (explicitOrderBy(query) as Prisma.StudentApplicationOrderByWithRelationInput[] | undefined) ?? orderByFor(query.sort),
         skip: skipFor(query),
         take: query.limit,
       }),
@@ -212,7 +216,7 @@ export class PrismaSubmissionRepository implements SubmissionRepository {
     const [items, total] = await Promise.all([
       prisma.generalInquiry.findMany({
         where,
-        orderBy: orderByFor(query.sort),
+        orderBy: (explicitOrderBy(query) as Prisma.GeneralInquiryOrderByWithRelationInput[] | undefined) ?? orderByFor(query.sort),
         skip: skipFor(query),
         take: query.limit,
       }),

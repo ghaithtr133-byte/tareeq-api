@@ -73,6 +73,8 @@ export type SubmissionListQuery = {
   status?: SubmissionStatus
   applicationType?: StudentApplicationType
   sort: SubmissionSort
+  sortBy?: string
+  sortOrder?: 'asc' | 'desc'
 }
 
 export type SubmissionListResult<T> = {

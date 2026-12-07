@@ -217,7 +217,7 @@ const registerDocumentation = (routes: OpenAPIHono<AuthEnv>) => {
     path: '/admin/applications',
     tags: ['Admin — Applications'],
     summary: 'List student applications',
-    description: 'ADMIN or SUPER_ADMIN only. Supports status and application-type filters, safe sorting, and pagination.',
+    description: 'ADMIN or SUPER_ADMIN only. Supports status and application-type filters, pagination, legacy sort values, and sortBy/sortOrder. Explicit sortBy takes precedence over legacy sort, runs before pagination, and uses ID ascending as a deterministic tie-breaker.',
     security: [{ accessCookie: [] }],
     request: { query: applicationListQuerySchema },
     responses: {
@@ -260,7 +260,7 @@ const registerDocumentation = (routes: OpenAPIHono<AuthEnv>) => {
     path: '/admin/inquiries',
     tags: ['Admin — Inquiries'],
     summary: 'List general inquiries',
-    description: 'ADMIN or SUPER_ADMIN only. Supports workflow-status filtering, safe sorting, and pagination.',
+    description: 'ADMIN or SUPER_ADMIN only. Supports workflow-status filtering, pagination, legacy sort values, and sortBy/sortOrder. Explicit sortBy takes precedence over legacy sort, runs before pagination, and uses ID ascending as a deterministic tie-breaker.',
     security: [{ accessCookie: [] }],
     request: { query: inquiryListQuerySchema },
     responses: {
