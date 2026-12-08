@@ -26,6 +26,17 @@ const runSmoke = (host: string, hostArguments: string[], arguments_: string[] = 
   return JSON.parse(result.stdout) as typeof defaultPaths
 }
 
+const runApprovedInventorySmoke = (host: string, hostArguments: string[]) => {
+  const result = spawnSync(host, [
+    ...hostArguments,
+    '-File', scriptPath,
+    '-SmokeApprovedOperationInventory',
+  ], { cwd: process.cwd(), encoding: 'utf8' })
+  if (result.error) throw result.error
+  expect(result.status, result.stderr).toBe(0)
+  return JSON.parse(result.stdout) as { source: string; operations: string[] }
+}
+
 const hosts = [
   { executable: 'powershell.exe', arguments: ['-NoProfile', '-ExecutionPolicy', 'Bypass'] },
   { executable: 'pwsh', arguments: ['-NoProfile'] },
@@ -113,6 +124,39 @@ describe.skipIf(process.platform !== 'win32')('verify-backend PowerShell compati
       browserReportPath: customBrowserReport,
     })
   }, 15_000)
+
+  it('uses the checked-in approved 151-operation contract inventory instead of live OpenAPI as its expectation', () => {
+    const inventory = runApprovedInventorySmoke('pwsh', ['-NoProfile'])
+    const collection = JSON.parse(readFileSync(resolve('docs/postman/tareeq-api.postman_collection.json'), 'utf8')) as { item: unknown[] }
+    const expected: string[] = []
+    const walk = (items: Array<{ item?: unknown[]; request?: { method?: string; url?: { path?: string[] } } }>) => {
+      for (const item of items) {
+        if (item.item) walk(item.item as typeof items)
+        else if (item.request?.method && item.request.url?.path) {
+          expected.push(`${item.request.method.toUpperCase()} /${item.request.url.path.map((segment) => segment.startsWith(':') ? `{${segment.slice(1)}}` : segment).join('/')}`)
+        }
+      }
+    }
+    walk(collection.item as Parameters<typeof walk>[0])
+    expect(inventory.source).toBe('docs/postman/tareeq-api.postman_collection.json')
+    expect(inventory.operations).toHaveLength(151)
+    expect(new Set(inventory.operations)).toEqual(new Set(expected))
+    expect(inventory.operations).toEqual(expect.arrayContaining([
+      'GET /api/v1/statistics',
+      'GET /api/v1/admin/student-journey-steps',
+      'POST /api/v1/admin/articles/content-suggestions',
+      'PATCH /api/v1/admin/countries/{parentId}/study-guide/order',
+      'GET /api/v1/scholarships/filter-options',
+    ]))
+  }, 15_000)
+
+  it('keeps historical seed assertions opt-in and requires authenticated role coverage for an overall pass', () => {
+    const source = readFileSync(scriptPath, 'utf8')
+    expect(source.indexOf('if ($StrictSeedEnvironment.IsPresent) {')).toBeLessThan(source.indexOf("Add-Check -Id 'seed.manifest'"))
+    expect(source).toContain("-Id 'admin.authenticated_roles'")
+    expect(source).not.toContain("-Classification 'MISSING_PREREQUISITE' -Required $false")
+    expect(source).toContain("-Id \"visibility.$resource.current_state\"")
+  })
 
   it('preserves JSON HTTP responses, real 401/403/404 statuses, and transport failures in both hosts', async () => {
     for (const host of hosts) {

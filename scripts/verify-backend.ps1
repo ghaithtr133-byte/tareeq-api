@@ -19,7 +19,11 @@ param(
 
   [switch]$Authenticated,
 
+  [switch]$StrictSeedEnvironment,
+
   [switch]$SmokeDefaultPaths,
+
+  [switch]$SmokeApprovedOperationInventory,
 
   [ValidatePattern('^/')]
   [string]$DiagnosticGetPath,
@@ -279,6 +283,42 @@ function Convert-JsonText {
     return $Text | ConvertFrom-Json -Depth 100
   }
   return $Text | ConvertFrom-Json
+}
+
+function Get-ApprovedOperationInventory {
+  # This checked-in generated collection is the approved contract source. The
+  # verifier never derives its expected operation set from the live response.
+  $collectionPath = Join-Path $repositoryRoot 'docs\postman\tareeq-api.postman_collection.json'
+  if (-not (Test-Path -LiteralPath $collectionPath)) { throw "Approved operation inventory is absent: $collectionPath" }
+  $collection = Convert-JsonText (Get-Content -Raw -LiteralPath $collectionPath)
+  if (-not (Test-Property $collection 'item')) { throw 'Approved Postman collection does not contain an item collection.' }
+
+  $operations = [System.Collections.Generic.List[string]]::new()
+  $walk = $null
+  $walk = {
+    param([object[]]$Items)
+    foreach ($item in $Items) {
+      if (Test-Property $item 'item') { & $walk @($item.item); continue }
+      if (-not (Test-Property $item 'request') -or -not (Test-Property $item.request 'method') -or -not (Test-Property $item.request 'url') -or -not (Test-Property $item.request.url 'path')) {
+        throw 'Approved Postman collection contains an operation without a method or path.'
+      }
+      $path = @($item.request.url.path | ForEach-Object {
+        $segment = [string]$_
+        if ($segment.StartsWith(':')) { "{$($segment.Substring(1))}" } else { $segment }
+      }) -join '/'
+      $method = ([string]$item.request.method).ToUpperInvariant()
+      $operations.Add("$method /$path")
+    }
+  }
+  & $walk @($collection.item)
+  $duplicates = @($operations | Group-Object | Where-Object { $_.Count -gt 1 })
+  if ($duplicates.Count -gt 0) { throw "Approved operation inventory contains duplicate operation(s): $($duplicates.Name -join ', ')." }
+  return @($operations | Sort-Object)
+}
+
+if ($SmokeApprovedOperationInventory.IsPresent) {
+  [pscustomobject]@{ source = 'docs/postman/tareeq-api.postman_collection.json'; operations = @(Get-ApprovedOperationInventory) } | ConvertTo-Json -Depth 5
+  return
 }
 
 function Convert-JsonBody {
@@ -549,103 +589,7 @@ Add-Check -Id 'openapi.version' -Category 'Documentation' -Status $(if ($version
   -Expected 'OpenAPI 3.1.0 document over HTTPS.' -Actual "HTTP $($openApiResponse.statusCode); version=$(if (Test-Property $openApi 'openapi') { $openApi.openapi } else { 'unavailable' })." `
   -Evidence 'GET /openapi.json.' -Classification $(if ($openApiResponse.statusCode -eq 0 -or $openApiResponse.statusCode -ge 500) { 'DEPLOYMENT_FAILURE' } elseif ($versionPass) { 'NONE' } else { 'CONTRACT_FAILURE' })
 
-$expectedOperations = [System.Collections.Generic.List[string]]::new()
-$expectedOperations.Add('GET /api/v1/health')
-foreach ($entry in @(
-  'POST /api/v1/auth/login',
-  'POST /api/v1/auth/refresh',
-  'POST /api/v1/auth/logout',
-  'GET /api/v1/auth/me',
-  'PATCH /api/v1/auth/me',
-  'POST /api/v1/auth/change-password',
-  'POST /api/v1/auth/password-recovery/request',
-  'POST /api/v1/auth/password-recovery/verify',
-  'POST /api/v1/auth/password-recovery/reset',
-  'POST /api/v1/auth/admin/users/{id}/password-recovery'
-)) { $expectedOperations.Add($entry) }
-$expectedOperations.Add('POST /api/v1/admin/uploads/images')
-$expectedOperations.Add('GET /api/v1/admin/audit-logs')
-$expectedOperations.Add('POST /api/v1/analytics/events')
-$expectedOperations.Add('GET /api/v1/admin/analytics/summary')
-$expectedOperations.Add('GET /api/v1/admin/analytics/journeys')
-$expectedOperations.Add('GET /api/v1/site-settings')
-$expectedOperations.Add('GET /api/v1/about')
-$expectedOperations.Add('GET /api/v1/marketing/pages/{pageKey}/images')
-$expectedOperations.Add('GET /api/v1/faqs')
-$expectedOperations.Add('GET /api/v1/countries/{slug}/faqs')
-$expectedOperations.Add('GET /api/v1/universities/{slug}/faqs')
-$expectedOperations.Add('GET /api/v1/services/{slug}/faqs')
-$expectedOperations.Add('GET /api/v1/scholarships/{slug}/faqs')
-$expectedOperations.Add('GET /api/v1/admin/faqs')
-$expectedOperations.Add('POST /api/v1/admin/faqs')
-$expectedOperations.Add('PATCH /api/v1/admin/faqs/{id}')
-$expectedOperations.Add('DELETE /api/v1/admin/faqs/{id}')
-$expectedOperations.Add('PATCH /api/v1/admin/faqs/order')
-$expectedOperations.Add('GET /api/v1/universities/filter-options')
-$expectedOperations.Add('GET /api/v1/universities/{slug}/programs/filter-options')
-$expectedOperations.Add('GET /api/v1/universities/{slug}/programs')
-$expectedOperations.Add('GET /api/v1/universities/{slug}/admission-requirements')
-$expectedOperations.Add('GET /api/v1/universities/{slug}/gallery')
-$expectedOperations.Add('GET /api/v1/admin/universities/{universityId}/programs')
-$expectedOperations.Add('POST /api/v1/admin/universities/{universityId}/programs')
-$expectedOperations.Add('PATCH /api/v1/admin/university-programs/{id}')
-$expectedOperations.Add('GET /api/v1/admin/universities/{universityId}/admission-requirements')
-$expectedOperations.Add('POST /api/v1/admin/universities/{universityId}/admission-requirements')
-$expectedOperations.Add('PATCH /api/v1/admin/university-admission-requirements/{id}')
-$expectedOperations.Add('GET /api/v1/admin/universities/{universityId}/gallery')
-$expectedOperations.Add('POST /api/v1/admin/universities/{universityId}/gallery')
-$expectedOperations.Add('PATCH /api/v1/admin/university-gallery/{id}')
-$expectedOperations.Add('PATCH /api/v1/admin/universities/{universityId}/gallery/order')
-$expectedOperations.Add('DELETE /api/v1/admin/university-gallery/{id}')
-$expectedOperations.Add('GET /api/v1/admin/academic-majors')
-$expectedOperations.Add('POST /api/v1/admin/academic-majors')
-$expectedOperations.Add('PATCH /api/v1/admin/academic-majors/{id}')
-$expectedOperations.Add('DELETE /api/v1/admin/academic-majors/{id}')
-$expectedOperations.Add('GET /api/v1/admin/cities')
-$expectedOperations.Add('POST /api/v1/admin/cities')
-$expectedOperations.Add('PATCH /api/v1/admin/cities/{id}')
-$expectedOperations.Add('DELETE /api/v1/admin/cities/{id}')
-$expectedOperations.Add('GET /api/v1/study-languages')
-$expectedOperations.Add('GET /api/v1/admin/study-languages')
-$expectedOperations.Add('POST /api/v1/admin/study-languages')
-$expectedOperations.Add('PATCH /api/v1/admin/study-languages/{id}')
-$expectedOperations.Add('GET /api/v1/scholarship-options')
-$expectedOperations.Add('GET /api/v1/admin/scholarship-options')
-$expectedOperations.Add('POST /api/v1/admin/scholarship-options')
-$expectedOperations.Add('PATCH /api/v1/admin/scholarship-options/{id}')
-$expectedOperations.Add('GET /api/v1/admin/users')
-$expectedOperations.Add('POST /api/v1/admin/users')
-$expectedOperations.Add('PATCH /api/v1/admin/users/{id}')
-$expectedOperations.Add('PATCH /api/v1/admin/site-settings')
-$expectedOperations.Add('GET /api/v1/admin/about')
-$expectedOperations.Add('PATCH /api/v1/admin/about')
-$expectedOperations.Add('GET /api/v1/admin/marketing/pages/{pageKey}/images')
-$expectedOperations.Add('PATCH /api/v1/admin/marketing/pages/{pageKey}/images')
-foreach ($resource in $resources) {
-  foreach ($entry in @(
-    "GET /api/v1/$resource",
-    "GET /api/v1/$resource/{slug}",
-    "GET /api/v1/admin/$resource",
-    "GET /api/v1/admin/$resource/{id}",
-    "POST /api/v1/admin/$resource",
-    "PATCH /api/v1/admin/$resource/{id}",
-    "PATCH /api/v1/admin/$resource/order"
-  )) { $expectedOperations.Add($entry) }
-  $expectedOperations.Add("DELETE /api/v1/admin/$resource/{id}")
-  $expectedOperations.Add("POST /api/v1/admin/$resource/{id}/hard-delete/confirm")
-}
-foreach ($entry in @(
-  'POST /api/v1/applications',
-  'GET /api/v1/admin/applications',
-  'GET /api/v1/admin/applications/{id}',
-  'PATCH /api/v1/admin/applications/{id}/status',
-  'DELETE /api/v1/admin/applications/{id}',
-  'POST /api/v1/inquiries',
-  'GET /api/v1/admin/inquiries',
-  'GET /api/v1/admin/inquiries/{id}',
-  'PATCH /api/v1/admin/inquiries/{id}/status',
-  'DELETE /api/v1/admin/inquiries/{id}'
-)) { $expectedOperations.Add($entry) }
+$expectedOperations = @(Get-ApprovedOperationInventory)
 
 $actualOperations = [System.Collections.Generic.List[string]]::new()
 $documentationIssues = [System.Collections.Generic.List[string]]::new()
@@ -675,20 +619,20 @@ if ($null -ne $openApi -and (Test-Property $openApi 'paths')) {
   }
 }
 $operationDifference = @(Compare-Object -ReferenceObject @($expectedOperations | Sort-Object) -DifferenceObject @($actualOperations | Sort-Object))
-$operationPass = $actualOperations.Count -eq 151 -and $operationDifference.Count -eq 0
+$operationPass = $actualOperations.Count -eq $expectedOperations.Count -and $operationDifference.Count -eq 0
 if (-not $openApiAvailable) {
-  Add-OpenApiBlockedCheck -Id 'openapi.operations' -Expected 'Exactly the approved 151 operations with no missing or unexpected operations.' -StatusCode $openApiResponse.statusCode
+  Add-OpenApiBlockedCheck -Id 'openapi.operations' -Expected "Exactly the approved $($expectedOperations.Count) operations with no missing or unexpected operations." -StatusCode $openApiResponse.statusCode
   Add-OpenApiBlockedCheck -Id 'openapi.operation_documentation' -Expected 'Every operation has summary, description, tags, examples, responses, and Admin security where applicable.' -StatusCode $openApiResponse.statusCode
 } else {
   Add-Check -Id 'openapi.operations' -Category 'Documentation' -Status $(if ($operationPass) { 'PASS' } else { 'FAIL' }) `
-  -Expected 'Exactly the approved 151 operations with no missing or unexpected operations.' `
+  -Expected "Exactly the approved $($expectedOperations.Count) operations with no missing or unexpected operations." `
     -Actual "$($actualOperations.Count) operations; differences=$($operationDifference.Count)." `
     -Evidence $(if ($operationDifference.Count -eq 0) { 'The live operation set exactly matches the approved health, authentication, content, submission, media-upload, audit-log, Admin-management, site-settings, analytics, FAQ, and University-directory surface.' } else { ($operationDifference | ForEach-Object { "$($_.SideIndicator) $($_.InputObject)" }) -join '; ' }) `
     -Classification $(if ($operationPass) { 'NONE' } else { 'CONTRACT_FAILURE' })
 
-  $documentationPass = $documentationIssues.Count -eq 0 -and $actualOperations.Count -eq 151
+  $documentationPass = $documentationIssues.Count -eq 0 -and $actualOperations.Count -eq $expectedOperations.Count
   $documentationEvidence = if ($documentationIssues.Count -eq 0) {
-    'All 151 live operations passed documentation metadata checks.'
+    "All $($expectedOperations.Count) live operations passed documentation metadata checks."
   } else {
     $issueLimit = [Math]::Min(10, $documentationIssues.Count)
     @($documentationIssues.GetRange(0, $issueLimit)) -join '; '
@@ -915,7 +859,9 @@ foreach ($resource in $resources) {
     -Classification $(if ($missing.statusCode -eq 0 -or $missing.statusCode -ge 500) { 'DEPLOYMENT_FAILURE' } elseif ($missingPass) { 'NONE' } else { 'CONTRACT_FAILURE' })
 }
 
-# Seed-aware public verification is derived from the sanitized manifest.
+# Strict seed-environment validation is opt-in. Normal production acceptance
+# uses authenticated current editorial state instead of historical seed data.
+if ($StrictSeedEnvironment.IsPresent) {
 if ($null -eq $seedManifest) {
   Add-Check -Id 'seed.manifest' -Category 'Seeded Content' -Status 'BLOCKED' `
     -Expected 'A valid sanitized seed manifest for exact seeded-content expectations.' `
@@ -1060,6 +1006,7 @@ if ($null -eq $seedManifest) {
     -Actual "HTTP $($featuredResponse.statusCode); matched=$(@('romania', 'turkey', 'poland' | Where-Object { $featuredSlugs -contains $_ }).Count)." `
     -Evidence 'GET /api/v1/countries?featured=true&limit=50.' `
     -Classification $(if ($featuredResponse.statusCode -eq 0 -or $featuredResponse.statusCode -ge 500) { 'DEPLOYMENT_FAILURE' } elseif ($featuredPass) { 'NONE' } else { 'CONTRACT_FAILURE' })
+}
 }
 
 # Repeat database-backed reads to detect the previously observed intermittent failure.
@@ -1437,8 +1384,8 @@ if (-not $Authenticated.IsPresent) {
   Add-Check -Id 'admin.authenticated_roles' -Category 'Authorization' -Status 'BLOCKED' `
     -Expected 'Positive ADMIN and SUPER_ADMIN login, refresh, Admin reads, and logout in explicit authenticated mode.' `
     -Actual 'Authenticated mode was not requested.' `
-    -Evidence 'Run with -Authenticated after the four INITIAL_* email/password values are securely configured. Default mode remains read-only.' `
-    -Classification 'MISSING_PREREQUISITE' -Required $false
+    -Evidence 'Run with -Authenticated after the four INITIAL_* email/password values are securely configured. Default mode remains read-only, but cannot pass role-specific acceptance.' `
+    -Classification 'MISSING_PREREQUISITE'
 } else {
   $credentials = Get-LocalCredentialConfiguration
   $credentialNamesByRole = @{
@@ -1519,6 +1466,7 @@ if (-not $Authenticated.IsPresent) {
       -Classification $(if ($restoredMe.statusCode -eq 0 -or $restoredMe.statusCode -ge 500) { 'DEPLOYMENT_FAILURE' } elseif ($restoredPass) { 'NONE' } else { 'CONTRACT_FAILURE' })
 
     $adminReadFailures = [System.Collections.Generic.List[string]]::new()
+    $adminCollectionItems = @{}
     foreach ($resource in @($resources) + @('applications', 'inquiries')) {
       $adminRead = Invoke-ReadOnlyRequest -Method GET -Path "/api/v1/admin/${resource}?limit=50" -Headers @{ Origin = $AdminOrigin } -WebSession $session -Purpose "$role Admin collection read"
       $adminReadBody = Convert-JsonBody $adminRead
@@ -1529,6 +1477,8 @@ if (-not $Authenticated.IsPresent) {
         $adminRead.accessControlAllowCredentials -ne 'true'
       ) {
         $adminReadFailures.Add("$resource HTTP $($adminRead.statusCode)")
+      } else {
+        $adminCollectionItems[$resource] = @($adminReadBody.data.items)
       }
     }
     $adminReadsPass = $adminReadFailures.Count -eq 0
@@ -1537,6 +1487,89 @@ if (-not $Authenticated.IsPresent) {
       -Actual "Failures=$($adminReadFailures.Count)." `
       -Evidence $(if ($adminReadsPass) { 'All seven authenticated GET collection requests returned valid pagination envelopes.' } else { @($adminReadFailures) -join '; ' }) `
       -Classification $(if ($adminReadsPass) { 'NONE' } elseif (@($adminReadFailures | Where-Object { $_ -match 'HTTP (0|5\d\d)' }).Count -gt 0) { 'DEPLOYMENT_FAILURE' } else { 'CONTRACT_FAILURE' })
+
+    if ($role -eq 'SUPER_ADMIN') {
+      if (-not $adminReadsPass) {
+        Add-Check -Id 'visibility.current_state' -Category 'Publication Visibility' -Status 'BLOCKED' `
+          -Expected 'Current Admin editorial state is available before public visibility is evaluated.' `
+          -Actual 'One or more authenticated Admin content collections could not be read.' `
+          -Evidence 'The verifier does not substitute the historical seed manifest when current state evidence is unavailable.' `
+          -Classification 'DEPLOYMENT_FAILURE'
+      } else {
+        foreach ($resource in $resources) {
+          $publicCollection = Invoke-ReadOnlyRequest -Method GET -Path "/api/v1/${resource}?limit=50" -Purpose 'current-state public collection verification'
+          $publicCollectionBody = Convert-JsonBody $publicCollection
+          $publicCollectionPass = $publicCollection.statusCode -eq 200 -and (Test-PaginationEnvelope $publicCollectionBody 1 50)
+          Add-Check -Id "visibility.$resource.collection" -Category 'Publication Visibility' -Status $(if ($publicCollectionPass) { 'PASS' } else { 'FAIL' }) `
+            -Expected 'Public collection returns the standard pagination envelope for the current production dataset.' `
+            -Actual "HTTP $($publicCollection.statusCode)." `
+            -Evidence 'Current-state collection verification does not use seed-manifest identities.' `
+            -Classification $(if ($publicCollection.statusCode -eq 0 -or $publicCollection.statusCode -ge 500) { 'DEPLOYMENT_FAILURE' } elseif ($publicCollectionPass) { 'NONE' } else { 'CONTRACT_FAILURE' })
+
+          $currentItems = @($adminCollectionItems[$resource])
+          $publishedCandidate = @($currentItems | Where-Object { $_.status -eq 'PUBLISHED' } | Select-Object -First 1)
+          $hiddenCandidate = @($currentItems | Where-Object { $_.status -ne 'PUBLISHED' } | Select-Object -First 1)
+          if ($publishedCandidate.Count -eq 0 -and $hiddenCandidate.Count -eq 0) {
+            Add-Check -Id "visibility.$resource.current_state" -Category 'Publication Visibility' -Status 'BLOCKED' `
+              -Expected 'At least one current Admin record is available to verify public visibility.' `
+              -Actual 'No current record was returned in the bounded authenticated Admin collection.' `
+              -Evidence 'No historical manifest state was substituted for absent current production data.' `
+              -Classification 'MISSING_PREREQUISITE'
+            continue
+          }
+
+          $visibilityFailures = [System.Collections.Generic.List[string]]::new()
+          foreach ($candidate in @($publishedCandidate) + @($hiddenCandidate)) {
+            $detail = Invoke-ReadOnlyRequest -Method GET -Path "/api/v1/$resource/$($candidate.slug)" -Purpose 'current-state public detail visibility verification'
+            $detailBody = Convert-JsonBody $detail
+            $candidatePass = if ($candidate.status -eq 'PUBLISHED') {
+              $detail.statusCode -eq 200 -and (Test-Property $detailBody 'success') -and $detailBody.success -eq $true -and (Test-Property $detailBody 'data') -and $detailBody.data.id -eq $candidate.id -and $detailBody.data.slug -eq $candidate.slug
+            } else {
+              $detail.statusCode -eq 404 -and (Test-ErrorEnvelope $detailBody 'CONTENT_NOT_FOUND')
+            }
+            if (-not $candidatePass) { $visibilityFailures.Add("$($candidate.status) HTTP $($detail.statusCode)") }
+          }
+          $visibilityPass = $visibilityFailures.Count -eq 0
+          Add-Check -Id "visibility.$resource.current_state" -Category 'Publication Visibility' -Status $(if ($visibilityPass) { 'PASS' } else { 'FAIL' }) `
+            -Expected 'Current PUBLISHED records are public and current DRAFT or ARCHIVED records return HTTP 404 CONTENT_NOT_FOUND.' `
+            -Actual "Published sampled=$($publishedCandidate.Count); unpublished sampled=$($hiddenCandidate.Count); failures=$($visibilityFailures.Count)." `
+            -Evidence $(if ($visibilityPass) { 'Authenticated current status was compared with public detail visibility; identifiers and bodies are not retained.' } else { @($visibilityFailures) -join '; ' }) `
+            -Classification $(if ($visibilityFailures | Where-Object { $_ -match 'HTTP (0|5\d\d)' }) { 'DEPLOYMENT_FAILURE' } elseif ($visibilityPass) { 'NONE' } else { 'CONTRACT_FAILURE' })
+        }
+
+        foreach ($expectedApplicationStatus in @('CLOSED', 'OPEN')) {
+          $filterResponse = Invoke-ReadOnlyRequest -Method GET -Path "/api/v1/scholarships?applicationStatus=$expectedApplicationStatus&limit=50" -Purpose 'current-state scholarship status filter verification'
+          $filterBody = Convert-JsonBody $filterResponse
+          $filterItems = @(
+            if ($null -ne $filterBody -and (Test-Property $filterBody 'data')) { $filterBody.data.items }
+          )
+          $filterEnvelopePass = $filterResponse.statusCode -eq 200 -and (Test-PaginationEnvelope $filterBody 1 50)
+          $publicCandidate = @($filterItems | Select-Object -First 1)
+          if (-not $filterEnvelopePass) {
+            Add-Check -Id "visibility.scholarships.$($expectedApplicationStatus.ToLowerInvariant())_filter" -Category 'Filters/Pagination' -Status 'FAIL' `
+              -Expected "The $expectedApplicationStatus scholarship filter returns a standard current-state pagination envelope." `
+              -Actual "HTTP $($filterResponse.statusCode)." `
+              -Evidence 'Public filter response could not be used as current-state evidence.' `
+              -Classification $(if ($filterResponse.statusCode -eq 0 -or $filterResponse.statusCode -ge 500) { 'DEPLOYMENT_FAILURE' } else { 'CONTRACT_FAILURE' })
+          } elseif ($publicCandidate.Count -eq 0) {
+            Add-Check -Id "visibility.scholarships.$($expectedApplicationStatus.ToLowerInvariant())_filter" -Category 'Filters/Pagination' -Status 'BLOCKED' `
+              -Expected "A current public $expectedApplicationStatus Scholarship is available for authenticated-state correlation." `
+              -Actual 'The filter returned an empty result set.' `
+              -Evidence 'The verifier does not claim effective-application-status coverage without a current record.' `
+              -Classification 'MISSING_PREREQUISITE'
+          } else {
+            $adminScholarship = Invoke-ReadOnlyRequest -Method GET -Path "/api/v1/admin/scholarships/$($publicCandidate[0].id)" -Headers @{ Origin = $AdminOrigin } -WebSession $session -Purpose 'authenticated scholarship filter state correlation'
+            $adminScholarshipBody = Convert-JsonBody $adminScholarship
+            $filterPass = $adminScholarship.statusCode -eq 200 -and (Test-Property $adminScholarshipBody 'data') -and $adminScholarshipBody.data.status -eq 'PUBLISHED' -and $adminScholarshipBody.data.effectiveApplicationStatus -eq $expectedApplicationStatus -and $publicCandidate[0].effectiveApplicationStatus -eq $expectedApplicationStatus
+            Add-Check -Id "visibility.scholarships.$($expectedApplicationStatus.ToLowerInvariant())_filter" -Category 'Filters/Pagination' -Status $(if ($filterPass) { 'PASS' } else { 'FAIL' }) `
+              -Expected "The public $expectedApplicationStatus filter item matches its current authenticated PUBLISHED Scholarship state." `
+              -Actual "Public HTTP $($filterResponse.statusCode); Admin HTTP $($adminScholarship.statusCode); state match=$filterPass." `
+              -Evidence 'The selected public item is correlated to an authenticated Admin read; identifiers and content are not retained.' `
+              -Classification $(if ($adminScholarship.statusCode -eq 0 -or $adminScholarship.statusCode -ge 500) { 'DEPLOYMENT_FAILURE' } elseif ($filterPass) { 'NONE' } else { 'CONTRACT_FAILURE' })
+          }
+        }
+      }
+    }
 
     $faqRead = Invoke-ReadOnlyRequest -Method GET -Path '/api/v1/admin/faqs?scope=GLOBAL&limit=1' -Headers @{ Origin = $AdminOrigin } -WebSession $session -Purpose "$role FAQ-management authorization"
     $faqReadBody = Convert-JsonBody $faqRead
@@ -1619,7 +1652,7 @@ if (-not $Authenticated.IsPresent) {
       -Evidence 'GET /api/v1/admin/analytics/journeys?limit=1; journey values are not retained in reports.' `
       -Classification $(if ($analyticsJourneys.statusCode -eq 0 -or $analyticsJourneys.statusCode -ge 500) { 'DEPLOYMENT_FAILURE' } elseif ($analyticsJourneysPass) { 'NONE' } else { 'CONTRACT_FAILURE' })
 
-    if ($null -ne $seedManifest) {
+    if ($StrictSeedEnvironment.IsPresent -and $null -ne $seedManifest) {
       $unpublishedEntries = @($seedManifest.content | Where-Object { $_.status -ne 'PUBLISHED' })
       $adminDraftFailures = [System.Collections.Generic.List[string]]::new()
       foreach ($entry in $unpublishedEntries) {
