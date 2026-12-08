@@ -2,10 +2,8 @@ name: Email notification dispatch
 
 on:
   workflow_dispatch:
-  # Scheduled execution intentionally remains disabled until the owner completes
-  # the production migration, deployment, and manual-dispatch verification.
-  # schedule:
-  #   - cron: '*/10 * * * *'
+  schedule:
+    - cron: '*/10 * * * *'
 
 permissions: {}
 
