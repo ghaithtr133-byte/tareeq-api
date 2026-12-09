@@ -46,6 +46,35 @@ type GeminiResponse = {
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; totalTokenCount?: number }
 }
 
+type GeminiSuggestionOperation = 'SEO' | 'BODY' | 'CONTENT'
+
+const providerErrorStatuses = new Set([
+  'INVALID_ARGUMENT', 'FAILED_PRECONDITION', 'OUT_OF_RANGE', 'UNAUTHENTICATED',
+  'PERMISSION_DENIED', 'NOT_FOUND', 'RESOURCE_EXHAUSTED', 'INTERNAL',
+  'UNAVAILABLE', 'DEADLINE_EXCEEDED',
+])
+
+const providerErrorStatus = async (response: Response) => {
+  try {
+    const payload = await response.json() as { error?: { status?: unknown } }
+    const status = payload?.error?.status
+    return typeof status === 'string' && providerErrorStatuses.has(status) ? status : null
+  } catch { return null }
+}
+
+const logGeminiDiagnostic = (input: {
+  operation: GeminiSuggestionOperation
+  model: string
+  upstreamHttpStatus: number | null
+  providerErrorStatus: string | null
+  failureCategory: 'HTTP_REJECTION' | 'NETWORK_FAILURE' | 'TIMEOUT' | 'INVALID_OUTPUT'
+  exceptionType?: 'AbortError' | 'TypeError' | 'UnknownError'
+}) => {
+  // Deliberately exclude request URLs, API keys, prompts, source Article content,
+  // raw provider bodies, and raw exception messages.
+  console.warn('Gemini suggestion provider failure.', input)
+}
+
 export interface ArticleSeoSuggestionRepository {
   findArticleSeoSource(id: string): Promise<ArticleSeoSource | null>
   consumeGeminiDailyQuota(day: Date, limit: number): Promise<boolean>
@@ -187,7 +216,20 @@ export class PrismaArticleSeoSuggestionRepository implements ArticleSeoSuggestio
 export class GeminiApiSeoClient implements GeminiSeoClient {
   constructor(private readonly config: GeminiConfig) {}
 
-  private async generate(contents: string, generationConfig: Record<string, unknown>) {
+  private invalidOutput(operation: GeminiSuggestionOperation, error: unknown): never {
+    if (error instanceof ApiError && error.code === 'SEO_SUGGESTION_INVALID_RESPONSE') {
+      logGeminiDiagnostic({
+        operation,
+        model: this.config.model,
+        upstreamHttpStatus: null,
+        providerErrorStatus: null,
+        failureCategory: 'INVALID_OUTPUT',
+      })
+    }
+    throw error
+  }
+
+  private async generate(operation: GeminiSuggestionOperation, contents: string, generationConfig: Record<string, unknown>) {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
     try {
@@ -196,6 +238,10 @@ export class GeminiApiSeoClient implements GeminiSeoClient {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ contents: [{ parts: [{ text: contents }] }], generationConfig }),
       })
+      if (!response.ok) {
+        const status = await providerErrorStatus(response)
+        logGeminiDiagnostic({ operation, model: this.config.model, upstreamHttpStatus: response.status, providerErrorStatus: status, failureCategory: 'HTTP_REJECTION' })
+      }
       if (response.status === 404) throw new ApiError(503, 'SEO_SUGGESTION_MODEL_UNAVAILABLE', 'The configured SEO suggestion model is unavailable.')
       if (response.status === 429) {
         const seconds = Number(response.headers.get('retry-after'))
@@ -205,14 +251,18 @@ export class GeminiApiSeoClient implements GeminiSeoClient {
       return await response.json().catch(() => null) as GeminiResponse | null
     } catch (error) {
       if (error instanceof ApiError) throw error
-      if (error instanceof DOMException && error.name === 'AbortError') throw new ApiError(504, 'SEO_SUGGESTION_TIMEOUT', 'The SEO suggestion provider timed out.')
+      if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+        logGeminiDiagnostic({ operation, model: this.config.model, upstreamHttpStatus: null, providerErrorStatus: null, failureCategory: 'TIMEOUT', exceptionType: 'AbortError' })
+        throw new ApiError(504, 'SEO_SUGGESTION_TIMEOUT', 'The SEO suggestion provider timed out.')
+      }
+      logGeminiDiagnostic({ operation, model: this.config.model, upstreamHttpStatus: null, providerErrorStatus: null, failureCategory: 'NETWORK_FAILURE', exceptionType: error instanceof TypeError ? 'TypeError' : 'UnknownError' })
       throw new ApiError(502, 'SEO_SUGGESTION_PROVIDER_UNAVAILABLE', 'The SEO suggestion provider is unavailable.')
     } finally { clearTimeout(timer) }
   }
 
   async suggest(source: { titleAr: string; summaryAr: string; bodyAr: string }, options: { includeSlug?: boolean } = {}) {
     const includeSlug = options.includeSlug === true
-    const response = await this.generate(buildSeoSuggestionPrompt(source, includeSlug), {
+    const response = await this.generate('SEO', buildSeoSuggestionPrompt(source, includeSlug), {
       responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 512,
       responseSchema: {
         type: 'OBJECT', properties: {
@@ -221,13 +271,17 @@ export class GeminiApiSeoClient implements GeminiSeoClient {
         }, required: ['seoTitleAr', 'seoDescriptionAr'],
       },
     })
-    const seo = parseGeminiSeoResponse(response, this.config.model)
-    const slug = includeSlug ? optionalSuggestedSlug(parseJsonResponse(response, this.config.model)) : undefined
+    let seo: z.infer<typeof articleSeoSuggestionSchema>
+    let slug: string | undefined
+    try {
+      seo = parseGeminiSeoResponse(response, this.config.model)
+      slug = includeSlug ? optionalSuggestedSlug(parseJsonResponse(response, this.config.model)) : undefined
+    } catch (error) { this.invalidOutput('SEO', error) }
     return slug ? { ...seo, slug } : seo
   }
 
   async suggestBody(source: { titleAr: string; summaryAr: string; bodyAr: z.infer<typeof articleBodySuggestionSchema>['bodyAr'] }) {
-    return parseGeminiBodyResponse(await this.generate([
+    const response = await this.generate('BODY', [
       'حسن النص العربي التالي لمحركات البحث والوضوح والعناوين والتنظيم فقط، اعتماداً حصراً على الحقائق الموجودة فيه.',
       'أعد JSON فقط بالشكل {"bodyAr":[{"type":"paragraph|heading2|heading3|bulleted-list|numbered-list|quote","text":"..."}]}.',
       'حافظ حرفياً على جميع الروابط وعناوين الصور أو الوسائط الموجودة في النص، ولا تضف حقائق أو روابط أو وسائط جديدة، ولا تحذف أو تغير بنية أي رابط أو وسم أو محتوى وسائط.',
@@ -240,11 +294,12 @@ export class GeminiApiSeoClient implements GeminiSeoClient {
           bodyAr: { type: 'ARRAY', items: { type: 'OBJECT', properties: { type: { type: 'STRING' }, text: { type: 'STRING' } }, required: ['type', 'text'] } },
         }, required: ['bodyAr'],
       },
-    }), this.config.model)
+    })
+    try { return parseGeminiBodyResponse(response, this.config.model) } catch (error) { return this.invalidOutput('BODY', error) }
   }
 
   async suggestContent(source: z.infer<typeof articleContentSuggestionSchema>) {
-    return parseGeminiContentResponse(await this.generate(buildContentSuggestionPrompt(source), {
+    const response = await this.generate('CONTENT', buildContentSuggestionPrompt(source), {
       responseMimeType: 'application/json', temperature: 0.1, maxOutputTokens: BODY_SUGGESTION_MAX_OUTPUT_TOKENS,
       responseSchema: {
         type: 'OBJECT', properties: {
@@ -252,7 +307,8 @@ export class GeminiApiSeoClient implements GeminiSeoClient {
           bodyAr: { type: 'ARRAY', items: { type: 'OBJECT', properties: { type: { type: 'STRING' }, text: { type: 'STRING' } }, required: ['type', 'text'] } },
         }, required: ['titleAr', 'summaryAr', 'bodyAr'],
       },
-    }), this.config.model)
+    })
+    try { return parseGeminiContentResponse(response, this.config.model) } catch (error) { return this.invalidOutput('CONTENT', error) }
   }
 }
 

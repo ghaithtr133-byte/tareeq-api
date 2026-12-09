@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../src/shared/http.js'
-import { ArticleSeoSuggestionService, buildContentSuggestionPrompt, buildSeoSuggestionPrompt, parseGeminiBodyResponse, parseGeminiContentResponse, parseGeminiSeoResponse, type ArticleSeoSuggestionRepository, type GeminiSeoClient } from '../src/content/seo-suggestions.js'
+import { ArticleSeoSuggestionService, GeminiApiSeoClient, buildContentSuggestionPrompt, buildSeoSuggestionPrompt, parseGeminiBodyResponse, parseGeminiContentResponse, parseGeminiSeoResponse, type ArticleSeoSuggestionRepository, type GeminiSeoClient } from '../src/content/seo-suggestions.js'
 
 const article = { titleAr: 'دليل الدراسة', summaryAr: 'ملخص الدراسة الجامعية', bodyAr: [{ type: 'paragraph', text: 'محتوى عربي صالح للاقتراح.' }] }
 
@@ -17,6 +17,54 @@ const client = (response: unknown, bodyResponse: unknown = response, contentResp
 })
 
 describe('ArticleSeoSuggestionService', () => {
+  it('logs sanitized operation-aware diagnostics for upstream HTTP rejection without changing the public error', async () => {
+    const apiKey = 'gemini-secret-must-not-appear'
+    const sourceText = 'محتوى خاص يجب ألا يظهر في السجل'
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: { status: 'PERMISSION_DENIED', message: `provider-body-${apiKey}-${sourceText}` } }), { status: 403 })))
+    try {
+      const gemini = new GeminiApiSeoClient({ status: 'CONFIGURED', apiKey, model: 'gemini-3.5-flash-lite', dailyLimit: 100 })
+      await expect(gemini.suggestContent({ titleAr: 'عنوان', summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: sourceText }] })).rejects.toMatchObject({ status: 502, code: 'SEO_SUGGESTION_PROVIDER_UNAVAILABLE' })
+      expect(warn).toHaveBeenCalledWith('Gemini suggestion provider failure.', {
+        operation: 'CONTENT', model: 'gemini-3.5-flash-lite', upstreamHttpStatus: 403,
+        providerErrorStatus: 'PERMISSION_DENIED', failureCategory: 'HTTP_REJECTION',
+      })
+      const serialized = JSON.stringify(warn.mock.calls)
+      expect(serialized).not.toContain(apiKey)
+      expect(serialized).not.toContain(sourceText)
+      expect(serialized).not.toContain('provider-body-')
+      expect(serialized).not.toContain('generativelanguage.googleapis.com')
+    } finally {
+      vi.unstubAllGlobals()
+      warn.mockRestore()
+    }
+  })
+
+  it('classifies sanitized network, timeout, and invalid-output diagnostics by suggestion operation', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const gemini = new GeminiApiSeoClient({ status: 'CONFIGURED', apiKey: 'key-not-logged', model: 'gemini-3.5-flash-lite', dailyLimit: 100 })
+    try {
+      vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('network key-not-logged') }))
+      await expect(gemini.suggest({ titleAr: 'عنوان', summaryAr: 'ملخص', bodyAr: 'نص' })).rejects.toMatchObject({ status: 502, code: 'SEO_SUGGESTION_PROVIDER_UNAVAILABLE' })
+
+      vi.stubGlobal('fetch', vi.fn(async () => { throw new DOMException('timeout key-not-logged', 'AbortError') }))
+      await expect(gemini.suggestBody({ titleAr: 'عنوان', summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }] })).rejects.toMatchObject({ status: 504, code: 'SEO_SUGGESTION_TIMEOUT' })
+
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: '{' }] } }] }), { status: 200 })))
+      await expect(gemini.suggestContent({ titleAr: 'عنوان', summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }] })).rejects.toMatchObject({ status: 502, code: 'SEO_SUGGESTION_INVALID_RESPONSE' })
+
+      expect(warn.mock.calls.map(([, diagnostic]) => diagnostic)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ operation: 'SEO', failureCategory: 'NETWORK_FAILURE', upstreamHttpStatus: null, providerErrorStatus: null, exceptionType: 'TypeError' }),
+        expect.objectContaining({ operation: 'BODY', failureCategory: 'TIMEOUT', upstreamHttpStatus: null, providerErrorStatus: null, exceptionType: 'AbortError' }),
+        expect.objectContaining({ operation: 'CONTENT', failureCategory: 'INVALID_OUTPUT', upstreamHttpStatus: null, providerErrorStatus: null }),
+      ]))
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('key-not-logged')
+    } finally {
+      vi.unstubAllGlobals()
+      warn.mockRestore()
+    }
+  })
+
   it('accepts structured output across Gemini text parts', () => {
     expect(parseGeminiSeoResponse({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{"seoTitleAr":"عنوان"' }, { text: ',"seoDescriptionAr":"وصف صالح"}' }] } }], usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 8, totalTokenCount: 20 } }, 'gemini-3.5-flash-lite')).toEqual({ seoTitleAr: 'عنوان', seoDescriptionAr: 'وصف صالح' })
   })
