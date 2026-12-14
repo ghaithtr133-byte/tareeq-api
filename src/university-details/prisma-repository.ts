@@ -71,7 +71,6 @@ export class PrismaUniversityDetailsRepository implements UniversityDetailsRepos
         if (!program) return { outcome: 'PROGRAM_NOT_FOUND' as const }
         if (program.universityId !== universityId) return { outcome: 'PROGRAM_UNIVERSITY_MISMATCH' as const }
       }
-      if (input.status === 'PUBLISHED' && (!input.officialSourceUrl || !input.verifiedAt)) return { outcome: 'PUBLICATION_REQUIREMENTS' as const }
       const record = await transaction.universityAdmissionRequirement.create({
         data: { ...input, universityId, publishedAt: input.status === 'PUBLISHED' ? now : null },
         include: { program: { select: programSelect } },
@@ -89,9 +88,6 @@ export class PrismaUniversityDetailsRepository implements UniversityDetailsRepos
       const current = await transaction.universityAdmissionRequirement.findUnique({ where: { id } })
       if (!current) return { outcome: 'NOT_FOUND' as const }
       const nextStatus = input.status ?? current.status
-      const nextSource = input.officialSourceUrl === undefined ? current.officialSourceUrl : input.officialSourceUrl
-      const nextVerifiedAt = input.verifiedAt === undefined ? current.verifiedAt : input.verifiedAt
-      if (nextStatus === 'PUBLISHED' && (!nextSource || !nextVerifiedAt)) return { outcome: 'PUBLICATION_REQUIREMENTS' as const }
       const record = await transaction.universityAdmissionRequirement.update({
         where: { id }, data: {
           ...input,

@@ -117,6 +117,7 @@ export class InMemoryUniversityDirectoryRepository implements UniversityDirector
       facultyNameEn: input.facultyNameEn ?? null,
       durationValue: input.durationValue ?? null,
       durationUnit: input.durationUnit ?? null,
+      verifiedAt: input.verifiedAt ?? null,
       languages: [...input.languages].sort(),
       tuitionFees: tuition ? [{ ...tuition, id: crypto.randomUUID(), createdAt: now, updatedAt: now }] : [],
       publishedAt: input.status === 'PUBLISHED' ? now : null,

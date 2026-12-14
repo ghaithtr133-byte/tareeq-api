@@ -258,7 +258,7 @@ export class PrismaUniversityDirectoryRepository implements UniversityDirectoryR
             studyLevel: input.studyLevel,
             status: input.status,
             officialSourceUrl: input.officialSourceUrl,
-            verifiedAt: input.verifiedAt,
+            verifiedAt: input.verifiedAt ?? null,
             publishedAt: input.status === 'PUBLISHED' ? now : null,
             languages: { create: input.languages.map((language) => ({ language })) },
             ...(input.tuition ? { tuitionFees: { create: input.tuition } } : {}),

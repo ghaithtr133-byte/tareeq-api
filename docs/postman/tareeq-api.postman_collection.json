@@ -38238,7 +38238,7 @@
           ]
         },
         {
-          "name": "[MANUAL] Create a verified University program",
+          "name": "[MANUAL] Create a University program",
           "request": {
             "method": "POST",
             "header": [
@@ -38280,10 +38280,10 @@
                 }
               ]
             },
-            "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
+            "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, verification time, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+              "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -38335,10 +38335,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
+                "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, verification time, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+                  "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -38401,10 +38401,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
+                "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, verification time, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+                  "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -38467,10 +38467,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
+                "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, verification time, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+                  "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -38533,10 +38533,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
+                "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, verification time, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+                  "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -38599,10 +38599,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
+                "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, verification time, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+                  "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -38665,10 +38665,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
+                "description": "ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, verification time, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Program created.\n400: Validation, relationship, or publication prerequisite error.\n401: Authentication is required.\n403: ADMIN or SUPER_ADMIN permission and trusted origin are required.\n409: The slug or normalized program already exists.\n415: Content-Type must be JSON.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+                  "raw": "{\n  \"academicMajorId\": \"{{academicMajorId}}\",\n  \"nameAr\": \"بكالوريوس الطب والجراحة\",\n  \"nameEn\": \"Bachelor of Medicine and Surgery\",\n  \"facultyNameAr\": \"كلية الطب\",\n  \"durationValue\": 6,\n  \"durationUnit\": \"YEARS\",\n  \"studyLevel\": \"BACHELORS\",\n  \"languages\": [\n    \"ENGLISH\"\n  ],\n  \"tuition\": {\n    \"amount\": \"12000.00\",\n    \"currency\": \"EUR\",\n    \"billingPeriod\": \"YEAR\",\n    \"academicYear\": \"2026/2027\"\n  },\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": \"https://example.edu/programs/medicine\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -43815,10 +43815,10 @@
                 }
               ]
             },
-            "description": "ADMIN or SUPER_ADMIN only. Scope is explicit and immutable. UNIVERSITY has no target, STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Publication requires an HTTPS official source and non-future verification time.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+            "description": "ADMIN or SUPER_ADMIN only. Scope is immutable: omitted scope defaults to UNIVERSITY (no target), STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Official source and verification time are optional metadata.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"scope\": \"PROGRAM\",\n  \"programId\": \"20000000-0000-4000-8000-000000000001\",\n  \"contentAr\": \"متطلبات البرنامج.\",\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": null,\n  \"verifiedAt\": null\n}",
+              "raw": "{\n  \"contentAr\": \"متطلبات القبول العامة.\\nيرجى مراجعة المستندات المطلوبة.\",\n  \"status\": \"PUBLISHED\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -43870,10 +43870,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Scope is explicit and immutable. UNIVERSITY has no target, STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Publication requires an HTTPS official source and non-future verification time.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+                "description": "ADMIN or SUPER_ADMIN only. Scope is immutable: omitted scope defaults to UNIVERSITY (no target), STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Official source and verification time are optional metadata.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"scope\": \"PROGRAM\",\n  \"programId\": \"20000000-0000-4000-8000-000000000001\",\n  \"contentAr\": \"متطلبات البرنامج.\",\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": null,\n  \"verifiedAt\": null\n}",
+                  "raw": "{\n  \"contentAr\": \"متطلبات القبول العامة.\\nيرجى مراجعة المستندات المطلوبة.\",\n  \"status\": \"PUBLISHED\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -43936,10 +43936,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Scope is explicit and immutable. UNIVERSITY has no target, STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Publication requires an HTTPS official source and non-future verification time.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+                "description": "ADMIN or SUPER_ADMIN only. Scope is immutable: omitted scope defaults to UNIVERSITY (no target), STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Official source and verification time are optional metadata.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"scope\": \"PROGRAM\",\n  \"programId\": \"20000000-0000-4000-8000-000000000001\",\n  \"contentAr\": \"متطلبات البرنامج.\",\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": null,\n  \"verifiedAt\": null\n}",
+                  "raw": "{\n  \"contentAr\": \"متطلبات القبول العامة.\\nيرجى مراجعة المستندات المطلوبة.\",\n  \"status\": \"PUBLISHED\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -44002,10 +44002,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Scope is explicit and immutable. UNIVERSITY has no target, STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Publication requires an HTTPS official source and non-future verification time.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+                "description": "ADMIN or SUPER_ADMIN only. Scope is immutable: omitted scope defaults to UNIVERSITY (no target), STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Official source and verification time are optional metadata.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"scope\": \"PROGRAM\",\n  \"programId\": \"20000000-0000-4000-8000-000000000001\",\n  \"contentAr\": \"متطلبات البرنامج.\",\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": null,\n  \"verifiedAt\": null\n}",
+                  "raw": "{\n  \"contentAr\": \"متطلبات القبول العامة.\\nيرجى مراجعة المستندات المطلوبة.\",\n  \"status\": \"PUBLISHED\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -44068,10 +44068,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Scope is explicit and immutable. UNIVERSITY has no target, STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Publication requires an HTTPS official source and non-future verification time.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+                "description": "ADMIN or SUPER_ADMIN only. Scope is immutable: omitted scope defaults to UNIVERSITY (no target), STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Official source and verification time are optional metadata.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"scope\": \"PROGRAM\",\n  \"programId\": \"20000000-0000-4000-8000-000000000001\",\n  \"contentAr\": \"متطلبات البرنامج.\",\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": null,\n  \"verifiedAt\": null\n}",
+                  "raw": "{\n  \"contentAr\": \"متطلبات القبول العامة.\\nيرجى مراجعة المستندات المطلوبة.\",\n  \"status\": \"PUBLISHED\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -44134,10 +44134,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Scope is explicit and immutable. UNIVERSITY has no target, STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Publication requires an HTTPS official source and non-future verification time.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+                "description": "ADMIN or SUPER_ADMIN only. Scope is immutable: omitted scope defaults to UNIVERSITY (no target), STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Official source and verification time are optional metadata.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"scope\": \"PROGRAM\",\n  \"programId\": \"20000000-0000-4000-8000-000000000001\",\n  \"contentAr\": \"متطلبات البرنامج.\",\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": null,\n  \"verifiedAt\": null\n}",
+                  "raw": "{\n  \"contentAr\": \"متطلبات القبول العامة.\\nيرجى مراجعة المستندات المطلوبة.\",\n  \"status\": \"PUBLISHED\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -44200,10 +44200,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Scope is explicit and immutable. UNIVERSITY has no target, STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Publication requires an HTTPS official source and non-future verification time.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+                "description": "ADMIN or SUPER_ADMIN only. Scope is immutable: omitted scope defaults to UNIVERSITY (no target), STUDY_LEVEL targets one controlled level, and PROGRAM targets a program belonging to this University. Official source and verification time are optional metadata.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n201: Admission requirement created.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"scope\": \"PROGRAM\",\n  \"programId\": \"20000000-0000-4000-8000-000000000001\",\n  \"contentAr\": \"متطلبات البرنامج.\",\n  \"status\": \"DRAFT\",\n  \"officialSourceUrl\": null,\n  \"verifiedAt\": null\n}",
+                  "raw": "{\n  \"contentAr\": \"متطلبات القبول العامة.\\nيرجى مراجعة المستندات المطلوبة.\",\n  \"status\": \"PUBLISHED\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -44267,10 +44267,10 @@
                 }
               ]
             },
-            "description": "ADMIN or SUPER_ADMIN only. Updates content and publication/source metadata. Scope and target are immutable; archive instead of deleting.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+            "description": "ADMIN or SUPER_ADMIN only. Updates content, publication state, and optional source metadata. Scope and target are immutable; archive instead of deleting. Omitted source metadata is preserved.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"PUBLISHED\",\n  \"officialSourceUrl\": \"https://example.edu/admissions\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+              "raw": "{\n  \"status\": \"PUBLISHED\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -44321,10 +44321,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Updates content and publication/source metadata. Scope and target are immutable; archive instead of deleting.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+                "description": "ADMIN or SUPER_ADMIN only. Updates content, publication state, and optional source metadata. Scope and target are immutable; archive instead of deleting. Omitted source metadata is preserved.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"status\": \"PUBLISHED\",\n  \"officialSourceUrl\": \"https://example.edu/admissions\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+                  "raw": "{\n  \"status\": \"PUBLISHED\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -44386,10 +44386,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Updates content and publication/source metadata. Scope and target are immutable; archive instead of deleting.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+                "description": "ADMIN or SUPER_ADMIN only. Updates content, publication state, and optional source metadata. Scope and target are immutable; archive instead of deleting. Omitted source metadata is preserved.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"status\": \"PUBLISHED\",\n  \"officialSourceUrl\": \"https://example.edu/admissions\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+                  "raw": "{\n  \"status\": \"PUBLISHED\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -44451,10 +44451,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Updates content and publication/source metadata. Scope and target are immutable; archive instead of deleting.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+                "description": "ADMIN or SUPER_ADMIN only. Updates content, publication state, and optional source metadata. Scope and target are immutable; archive instead of deleting. Omitted source metadata is preserved.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"status\": \"PUBLISHED\",\n  \"officialSourceUrl\": \"https://example.edu/admissions\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+                  "raw": "{\n  \"status\": \"PUBLISHED\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -44516,10 +44516,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Updates content and publication/source metadata. Scope and target are immutable; archive instead of deleting.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+                "description": "ADMIN or SUPER_ADMIN only. Updates content, publication state, and optional source metadata. Scope and target are immutable; archive instead of deleting. Omitted source metadata is preserved.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"status\": \"PUBLISHED\",\n  \"officialSourceUrl\": \"https://example.edu/admissions\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+                  "raw": "{\n  \"status\": \"PUBLISHED\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -44581,10 +44581,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Updates content and publication/source metadata. Scope and target are immutable; archive instead of deleting.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+                "description": "ADMIN or SUPER_ADMIN only. Updates content, publication state, and optional source metadata. Scope and target are immutable; archive instead of deleting. Omitted source metadata is preserved.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"status\": \"PUBLISHED\",\n  \"officialSourceUrl\": \"https://example.edu/admissions\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+                  "raw": "{\n  \"status\": \"PUBLISHED\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -44646,10 +44646,10 @@
                     }
                   ]
                 },
-                "description": "ADMIN or SUPER_ADMIN only. Updates content and publication/source metadata. Scope and target are immutable; archive instead of deleting.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
+                "description": "ADMIN or SUPER_ADMIN only. Updates content, publication state, and optional source metadata. Scope and target are immutable; archive instead of deleting. Omitted source metadata is preserved.\n\nAuthentication: Postman must hold a valid host-only HttpOnly access cookie for an ADMIN or SUPER_ADMIN.\n\nMANUAL OPERATION: do not run this request through routine Collection Runner verification. It may create data, change data, rotate/revoke sessions, or change an administrator password.\n\nExpected responses:\n200: Admission requirement updated.\n400: Validation or relationship error.\n401: Authentication required.\n403: Trusted ADMIN or SUPER_ADMIN required.\n404: University or detail entry not found.\n415: JSON Content-Type required.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"status\": \"PUBLISHED\",\n  \"officialSourceUrl\": \"https://example.edu/admissions\",\n  \"verifiedAt\": \"2026-11-01T12:00:00.000Z\"\n}",
+                  "raw": "{\n  \"status\": \"PUBLISHED\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"

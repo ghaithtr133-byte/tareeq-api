@@ -87,7 +87,7 @@ const programFields = {
   }),
   status: publicationStatusSchema.optional().default('DRAFT'),
   officialSourceUrl: httpsUrlSchema,
-  verifiedAt: z.iso.datetime({ offset: true }),
+  verifiedAt: z.iso.datetime({ offset: true }).optional(),
   tuition: tuitionSchema.optional(),
 }
 const durationPair = (value: { durationValue?: number | null | undefined; durationUnit?: string | null | undefined }, context: z.RefinementCtx) => {
@@ -127,7 +127,7 @@ const programPublicSchema = z.object({
   durationValue: z.number().int().nullable(), durationUnit: programDurationUnitSchema.nullable(),
   academicMajor: majorSchema, studyLevel: programStudyLevelSchema,
   languages: z.array(teachingLanguageSchema), officialSourceUrl: z.string(),
-  verifiedAt: dateSchema, publishedAt: dateSchema.nullable(),
+  verifiedAt: dateSchema.nullable(), publishedAt: dateSchema.nullable(),
   tuition: tuitionResponseSchema.nullable(), tuitionFees: z.array(tuitionResponseSchema),
 }).openapi('PublicUniversityProgram')
 const programAdminSchema = programPublicSchema.extend({

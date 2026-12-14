@@ -374,16 +374,22 @@ describe('University Programs and advanced directory filters', () => {
     await expect(universityUpdated.json()).resolves.toMatchObject({ data: { cityId: cityBody.data.id, universityType: 'PRIVATE', cityAr: 'مدينة تاريخية' } })
 
     const programCreated = await adminRequest(`/api/v1/admin/universities/${legacyUniversityId}/programs`, 'POST', {
-      academicMajorId: engineeringId, nameAr: 'هندسة البرمجيات', nameEn: 'Software Engineering', facultyNameAr: 'كلية الهندسة', durationValue: 4, durationUnit: 'YEARS', studyLevel: 'BACHELORS', languages: ['ENGLISH'], tuition: { amount: '0', currency: 'EUR', billingPeriod: 'YEAR', academicYear: '2026/2027' }, status: 'DRAFT', officialSourceUrl: 'https://example.edu/program', verifiedAt: '2026-11-01T00:00:00.000Z',
+      academicMajorId: engineeringId, nameAr: 'هندسة البرمجيات', nameEn: 'Software Engineering', facultyNameAr: 'كلية الهندسة', durationValue: 4, durationUnit: 'YEARS', studyLevel: 'BACHELORS', languages: ['ENGLISH'], tuition: { amount: '0', currency: 'EUR', billingPeriod: 'YEAR', academicYear: '2026/2027' }, status: 'DRAFT', officialSourceUrl: 'https://example.edu/program',
     })
     expect(programCreated.status).toBe(201)
-    const programBody = await programCreated.json() as { data: { id: string } }
-    expect((await adminRequest(`/api/v1/admin/university-programs/${programBody.data.id}`, 'PATCH', { status: 'PUBLISHED' })).status).toBe(200)
+    const programBody = await programCreated.json() as { data: { id: string; verifiedAt: string | null; officialSourceUrl: string } }
+    expect(programBody.data.verifiedAt).toBeNull()
+    const publishedWithoutVerification = await adminRequest(`/api/v1/admin/university-programs/${programBody.data.id}`, 'PATCH', { status: 'PUBLISHED' })
+    expect(publishedWithoutVerification.status).toBe(200)
+    await expect(publishedWithoutVerification.json()).resolves.toMatchObject({ data: { verifiedAt: null, officialSourceUrl: 'https://example.edu/program' } })
+    const preserveVerification = await adminRequest(`/api/v1/admin/university-programs/${medicineBachelorsId}`, 'PATCH', { nameAr: 'الطب والجراحة المحدث' })
+    expect(preserveVerification.status).toBe(200)
+    await expect(preserveVerification.json()).resolves.toMatchObject({ data: { verifiedAt: '2026-11-01T12:00:00.000Z' } })
     expect((await adminRequest(`/api/v1/admin/academic-majors/${engineeringId}`, 'DELETE')).status).toBe(409)
     expect((await adminRequest(`/api/v1/admin/cities/${bucharestId}`, 'DELETE')).status).toBe(409)
     const publicProgram = await app.request('/api/v1/universities/legacy-university/programs?search=Software&studyLevel=BACHELORS&language=ENGLISH&faculty=الهندسة')
     expect(publicProgram.status).toBe(200)
-    await expect(publicProgram.json()).resolves.toMatchObject({ data: { items: [{ nameAr: 'هندسة البرمجيات', durationValue: 4, durationUnit: 'YEARS', tuition: { amount: '0', currency: 'EUR', academicYear: '2026/2027' } }], pagination: { total: 1 } } })
+    await expect(publicProgram.json()).resolves.toMatchObject({ data: { items: [{ nameAr: 'هندسة البرمجيات', durationValue: 4, durationUnit: 'YEARS', verifiedAt: null, tuition: { amount: '0', currency: 'EUR', academicYear: '2026/2027' } }], pagination: { total: 1 } } })
 
     const invalidTuition = await adminRequest(`/api/v1/admin/university-programs/${programBody.data.id}`, 'PATCH', { tuition: { amount: '-1', currency: 'eur', billingPeriod: 'YEAR', academicYear: '2026/2028' } })
     expect(invalidTuition.status).toBe(400)
@@ -395,10 +401,22 @@ describe('University Programs and advanced directory filters', () => {
       academicMajorId: engineeringId, nameAr: 'هندسة', studyLevel: 'BACHELORS', languages: ['ENGLISH'], officialSourceUrl: 'http://example.edu/program', verifiedAt: NOW.toISOString(),
     })
     expect(invalidSource.status).toBe(400)
+    const missingSource = await adminRequest(`/api/v1/admin/universities/${legacyUniversityId}/programs`, 'POST', {
+      academicMajorId: engineeringId, nameAr: 'هندسة بلا مصدر', studyLevel: 'BACHELORS', languages: ['ENGLISH'], status: 'PUBLISHED',
+    })
+    expect(missingSource.status).toBe(400)
     const future = await adminRequest(`/api/v1/admin/universities/${legacyUniversityId}/programs`, 'POST', {
       academicMajorId: engineeringId, nameAr: 'هندسة', studyLevel: 'BACHELORS', languages: ['ENGLISH'], officialSourceUrl: 'https://example.edu/program', verifiedAt: '2027-01-01T00:00:00.000Z',
     })
     expect(future.status).toBe(400)
+    const directPublishedWithoutVerification = await adminRequest(`/api/v1/admin/universities/${legacyUniversityId}/programs`, 'POST', {
+      academicMajorId: engineeringId, nameAr: 'هندسة الشبكات', studyLevel: 'BACHELORS', languages: ['ENGLISH'], status: 'PUBLISHED', officialSourceUrl: 'https://example.edu/network-program',
+    })
+    expect(directPublishedWithoutVerification.status).toBe(201)
+    await expect(directPublishedWithoutVerification.json()).resolves.toMatchObject({ data: { status: 'PUBLISHED', verifiedAt: null } })
+    const validVerification = await adminRequest(`/api/v1/admin/university-programs/${programBody.data.id}`, 'PATCH', { verifiedAt: '2026-11-01T00:00:00.000Z' })
+    expect(validVerification.status).toBe(200)
+    await expect(validVerification.json()).resolves.toMatchObject({ data: { verifiedAt: '2026-11-01T00:00:00.000Z' } })
     expect((await app.request('/api/v1/universities/bucharest-medical/programs', { method: 'POST' })).status).toBe(404)
   })
 

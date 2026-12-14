@@ -31,7 +31,6 @@ export class InMemoryUniversityDetailsRepository implements UniversityDetailsRep
     const program = input.programId ? this.programs.find(({ id }) => id === input.programId) : null
     if (input.programId && !program) return { outcome: 'PROGRAM_NOT_FOUND' as const }
     if (program && program.universityId !== universityId) return { outcome: 'PROGRAM_UNIVERSITY_MISMATCH' as const }
-    if (input.status === 'PUBLISHED' && (!input.officialSourceUrl || !input.verifiedAt)) return { outcome: 'PUBLICATION_REQUIREMENTS' as const }
     const record: AdmissionRequirementRecord = { ...input, id: crypto.randomUUID(), universityId, publishedAt: input.status === 'PUBLISHED' ? now : null, createdAt: now, updatedAt: now, program: program ? { id: program.id, nameAr: program.nameAr, nameEn: program.nameEn, studyLevel: program.studyLevel } : null }
     await this.audit.append({ actorAdminId, action: 'university_admission_requirement.created', resourceType: 'UNIVERSITY_ADMISSION_REQUIREMENT', metadata: { universityId, scope: input.scope, studyLevel: input.studyLevel, programId: input.programId, status: input.status } }, record.id)
     this.requirements.push(record)
@@ -43,9 +42,6 @@ export class InMemoryUniversityDetailsRepository implements UniversityDetailsRep
     const current = this.requirements[index]
     if (!current) return { outcome: 'NOT_FOUND' as const }
     const nextStatus = input.status ?? current.status
-    const source = input.officialSourceUrl === undefined ? current.officialSourceUrl : input.officialSourceUrl
-    const verified = input.verifiedAt === undefined ? current.verifiedAt : input.verifiedAt
-    if (nextStatus === 'PUBLISHED' && (!source || !verified)) return { outcome: 'PUBLICATION_REQUIREMENTS' as const }
     const record = { ...current, ...input, publishedAt: nextStatus === 'PUBLISHED' && !current.publishedAt ? now : current.publishedAt, updatedAt: now }
     await this.audit.append({ actorAdminId, action: 'university_admission_requirement.updated', resourceType: 'UNIVERSITY_ADMISSION_REQUIREMENT', metadata: { universityId: current.universityId, scope: current.scope, changedFields: Object.keys(input).sort() } }, id)
     this.requirements[index] = record

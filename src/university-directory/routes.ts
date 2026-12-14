@@ -126,9 +126,9 @@ export const createUniversityDirectoryRoutes = (runtime: UniversityDirectoryRunt
     responses: { 200: success(adminProgramListResponseSchema, { success: true, data: { items: [programExample], pagination } }, 'Administrative program list.'), 400: directoryErrorResponses[400], 401: directoryErrorResponses[401], 403: directoryErrorResponses[403] },
   })
   routes.openAPIRegistry.registerPath({
-    method: 'post', path: '/admin/universities/{universityId}/programs', tags: ['Admin — University Programs'], summary: 'Create a verified University program',
-    description: 'ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.', security: [{ accessCookie: [] }],
-    request: { params: universityIdParamSchema, body: { required: true, content: { 'application/json': { schema: programCreateSchema, example: { academicMajorId: majorExample.id, nameAr: programExample.nameAr, nameEn: programExample.nameEn, facultyNameAr: programExample.facultyNameAr, durationValue: 6, durationUnit: 'YEARS', studyLevel: 'BACHELORS', languages: ['ENGLISH'], tuition: { amount: '12000.00', currency: 'EUR', billingPeriod: 'YEAR', academicYear: '2026/2027' }, status: 'DRAFT', officialSourceUrl: programExample.officialSourceUrl, verifiedAt: programExample.verifiedAt } } } } },
+    method: 'post', path: '/admin/universities/{universityId}/programs', tags: ['Admin — University Programs'], summary: 'Create a University program',
+    description: 'ADMIN or SUPER_ADMIN only. Creates a localized program distinct from its major taxonomy, with optional faculty, verification time, paired duration value/unit, and an optional academic-year tuition schedule. Tuition is never inferred.', security: [{ accessCookie: [] }],
+    request: { params: universityIdParamSchema, body: { required: true, content: { 'application/json': { schema: programCreateSchema, example: { academicMajorId: majorExample.id, nameAr: programExample.nameAr, nameEn: programExample.nameEn, facultyNameAr: programExample.facultyNameAr, durationValue: 6, durationUnit: 'YEARS', studyLevel: 'BACHELORS', languages: ['ENGLISH'], tuition: { amount: '12000.00', currency: 'EUR', billingPeriod: 'YEAR', academicYear: '2026/2027' }, status: 'DRAFT', officialSourceUrl: programExample.officialSourceUrl } } } } },
     responses: { 201: success(adminProgramResponseSchema, { success: true, data: programExample }, 'Program created.'), 400: directoryErrorResponses[400], 401: directoryErrorResponses[401], 403: directoryErrorResponses[403], 409: directoryErrorResponses[409], 415: directoryErrorResponses[415] },
   })
   routes.openAPIRegistry.registerPath({
@@ -212,7 +212,7 @@ export const createUniversityDirectoryRoutes = (runtime: UniversityDirectoryRunt
   adminRoutes.post('/universities/:universityId/programs', async (c) => {
     const { universityId } = parse(universityIdParamSchema, { universityId: c.req.param('universityId') })
     const body = parse(programCreateSchema, await readJson(c.req.raw))
-    const input = Object.fromEntries(Object.entries({ ...body, universityId, verifiedAt: new Date(body.verifiedAt) }).filter(([, value]) => value !== undefined)) as unknown as ProgramCreateInput
+    const input = { ...body, universityId, ...(body.verifiedAt ? { verifiedAt: new Date(body.verifiedAt) } : {}) } as ProgramCreateInput
     return c.json(successResponse(await runtime.getService().createProgram(input, c.get('authClaims').userId)), 201)
   })
   adminRoutes.patch('/university-programs/:id', async (c) => {

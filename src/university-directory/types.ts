@@ -62,7 +62,7 @@ export type UniversityProgramRecord = {
   languages: TeachingLanguage[]
   status: PublicationStatus
   officialSourceUrl: string
-  verifiedAt: Date
+  verifiedAt: Date | null
   publishedAt: Date | null
   createdAt: Date
   updatedAt: Date
@@ -104,7 +104,7 @@ export type ProgramCreateInput = {
   languages: TeachingLanguage[]
   status: PublicationStatus
   officialSourceUrl: string
-  verifiedAt: Date
+  verifiedAt?: Date
   tuition?: ProgramTuitionInput
 }
 

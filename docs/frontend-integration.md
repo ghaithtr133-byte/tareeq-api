@@ -701,7 +701,7 @@ const programs = await publicApi.get(`/universities/${universitySlug}/programs`,
 })
 ```
 
-Only published programs under a published University are returned. Each item includes its exact Arabic/optional English program title, normalized Major, optional localized faculty, study level, teaching languages, optional paired duration fields, HTTPS official source, verification time, and first publication time. `tuition` is the newest academic-year schedule or `null`; `tuitionFees` contains all explicit schedules in descending academic-year order. Amounts are decimal strings and may be exactly `"0"`; never substitute zero when `tuition` is null.
+Only published programs under a published University are returned. Each item includes its exact Arabic/optional English program title, normalized Major, optional localized faculty, study level, teaching languages, optional paired duration fields, HTTPS official source, optional `verifiedAt`, and first publication time. `tuition` is the newest academic-year schedule or `null`; `tuitionFees` contains all explicit schedules in descending academic-year order. Amounts are decimal strings and may be exactly `"0"`; never substitute zero when `tuition` is null.
 
 `GET /universities/{slug}/programs/filter-options` is public and returns independent paginated lists under `data.faculties` and `data.majors`. It only includes PUBLISHED programs for the requested PUBLISHED University. Faculty items have `{ value, nameAr, nameEn }`; use the exact returned `value` as `faculty` to refresh dependent majors. Academic-major items use their stable UUID `id`, which is sent as `academicMajorId` to the program list. `search` matches Arabic/English faculty and major names. A program without faculty names remains eligible for its major but never emits an empty faculty option. An empty collection is a successful `200` response with `{ items: [], pagination: { total: 0, totalPages: 0 } }`; a missing or unpublished University returns `404 CONTENT_NOT_FOUND`.
 
@@ -734,7 +734,7 @@ const created = await adminApi.post(`/admin/universities/${universityId}/program
   },
   status: 'DRAFT',
   officialSourceUrl,
-  verifiedAt: verifiedAt.toISOString(),
+  // Optional provenance metadata; omit verifiedAt when no verification time is recorded.
 })
 
 await adminApi.patch(`/admin/university-programs/${created.data.data.id}`, {
@@ -743,7 +743,7 @@ await adminApi.patch(`/admin/university-programs/${created.data.data.id}`, {
 })
 ```
 
-Official sources must use HTTPS, verification times cannot be future values, and at least one language is required. Duration value/unit must be supplied or cleared together. Supplying a tuition schedule in a later PATCH upserts only that `academicYear`; older schedules remain available. Currency is an uppercase ISO code, billing period is `YEAR`, `SEMESTER`, or `FULL_PROGRAM`, and the academic year is consecutive `YYYY/YYYY`. Archive with `status: 'ARCHIVED'`; there is no program DELETE operation. Existing `cityAr` and `cityEn` remain the backward-compatible display fallback when `cityId` is null. Do not infer a normalized City, University type, Major, level, language, tuition, or currency from historical prose.
+Official sources must use HTTPS. `verifiedAt` is optional; when supplied it cannot be in the future. At least one teaching language is required for publication. Duration value/unit must be supplied or cleared together. Supplying a tuition schedule in a later PATCH upserts only that `academicYear`; older schedules remain available. Currency is an uppercase ISO code, billing period is `YEAR`, `SEMESTER`, or `FULL_PROGRAM`, and the academic year is consecutive `YYYY/YYYY`. Archive with `status: 'ARCHIVED'`; there is no program DELETE operation. Existing `cityAr` and `cityEn` remain the backward-compatible display fallback when `cityId` is null. Do not infer a normalized City, University type, Major, level, language, tuition, or currency from historical prose.
 
 ## University Details Page Tabs
 
@@ -768,24 +768,17 @@ Admin admission management uses:
 
 ```ts
 await adminApi.post(`/admin/universities/${universityId}/admission-requirements`, {
-  scope: 'PROGRAM', // UNIVERSITY | STUDY_LEVEL | PROGRAM
-  studyLevel: null,
-  programId,
-  contentAr,
-  contentEn: contentEn || null,
-  status: 'DRAFT',
-  officialSourceUrl: null,
-  verifiedAt: null,
+  // Omit scope for a general UNIVERSITY requirement.
+  contentAr: 'أحضر المستندات المطلوبة.\nتُحفظ الفواصل والأسطر المتعددة.',
+  status: 'PUBLISHED',
 })
 
 await adminApi.patch(`/admin/university-admission-requirements/${requirementId}`, {
-  status: 'PUBLISHED',
-  officialSourceUrl,
-  verifiedAt: verifiedAt.toISOString(),
+  contentAr: 'نص محدث فقط', // omitted source metadata remains unchanged
 })
 ```
 
-Scope and target are immutable. Publishing requires an HTTPS source and non-future verification time. Archive instead of deleting.
+Scope and target are immutable. A general `UNIVERSITY` requirement needs only `contentAr` and may be published without source metadata. For scoped requirements, submit `scope: 'STUDY_LEVEL'` with `studyLevel`, or `scope: 'PROGRAM'` with `programId`; the selected program must belong to that University. `officialSourceUrl` and `verifiedAt` are optional on create and patch, are preserved when omitted, and retain HTTPS/non-future validation when supplied. Arabic multiline content is preserved. Archive instead of deleting.
 
 For gallery management, upload separately and explicitly attach the returned secure URL:
 

@@ -21,7 +21,7 @@ const mutationError = (outcome: Exclude<Awaited<ReturnType<UniversityDirectoryRe
   MAJOR_NOT_FOUND: new ApiError(400, 'ACADEMIC_MAJOR_NOT_FOUND', 'Select an existing academic major.', { fields: { academicMajorId: ['Select an existing academic major.'] } }),
   COUNTRY_NOT_FOUND: new ApiError(400, 'COUNTRY_NOT_FOUND', 'Select an existing country.', { fields: { countryId: ['Select an existing country.'] } }),
   CONFLICT: new ApiError(409, 'DIRECTORY_SLUG_OR_PROGRAM_CONFLICT', 'The slug or university program already exists.'),
-  PUBLICATION_REQUIREMENTS: new ApiError(400, 'PROGRAM_PUBLICATION_REQUIREMENTS_NOT_MET', 'A localized program name, teaching language, official source, and verification date are required before publication.'),
+  PUBLICATION_REQUIREMENTS: new ApiError(400, 'PROGRAM_PUBLICATION_REQUIREMENTS_NOT_MET', 'A localized program name and at least one teaching language are required before publication.'),
 })[outcome]
 
 const publicProgram = (record: UniversityProgramRecord) => ({
@@ -173,7 +173,7 @@ export class UniversityDirectoryService {
       })
     }
     this.validateSource(input.officialSourceUrl)
-    this.validateVerifiedAt(input.verifiedAt)
+    if (input.verifiedAt) this.validateVerifiedAt(input.verifiedAt)
   }
 
   private validateSource(value: string) {

@@ -21,7 +21,7 @@ export const admissionListQuerySchema = z.object({ ...pageFields, status: public
 const nullableText = z.string().trim().min(1).max(20_000).nullable().optional()
 const nullableProgramStudyLevelSchema = z.enum(programStudyLevels).nullable()
 const admissionCreateBase = z.object({
-  scope: admissionRequirementScopeSchema,
+  scope: admissionRequirementScopeSchema.optional().default('UNIVERSITY'),
   studyLevel: nullableProgramStudyLevelSchema.optional().default(null),
   programId: uuid.nullable().optional().default(null),
   contentAr: z.string().trim().min(1).max(20_000),

@@ -71,18 +71,38 @@ describe('University details admission and gallery APIs', () => {
     expect((await app.request('/api/v1/universities/draft-university/gallery')).status).toBe(404)
   })
 
-  it('keeps University, study-level, and program requirements explicitly separated', async () => {
+  it('keeps University, study-level, and program requirements explicitly separated while source metadata remains optional', async () => {
     const base = { contentAr: 'متطلبات موثقة', status: 'PUBLISHED', officialSourceUrl: 'https://example.edu/admissions', verifiedAt: '2026-11-01T00:00:00.000Z' }
+    const general = await adminRequest(`/api/v1/admin/universities/${UNIVERSITY_ID}/admission-requirements`, 'POST', { contentAr: 'متطلبات عامة\nبسطر ثانٍ', status: 'PUBLISHED' })
+    expect(general.status).toBe(201)
+    const generalBody = await general.json() as { data: { id: string; scope: string; contentAr: string; officialSourceUrl: string | null; verifiedAt: string | null } }
+    expect(generalBody.data).toMatchObject({ scope: 'UNIVERSITY', contentAr: 'متطلبات عامة\nبسطر ثانٍ', officialSourceUrl: null, verifiedAt: null })
     expect((await adminRequest(`/api/v1/admin/universities/${UNIVERSITY_ID}/admission-requirements`, 'POST', { ...base, scope: 'UNIVERSITY' })).status).toBe(201)
     expect((await adminRequest(`/api/v1/admin/universities/${UNIVERSITY_ID}/admission-requirements`, 'POST', { ...base, scope: 'STUDY_LEVEL', studyLevel: 'BACHELORS' })).status).toBe(201)
-    expect((await adminRequest(`/api/v1/admin/universities/${UNIVERSITY_ID}/admission-requirements`, 'POST', { ...base, scope: 'PROGRAM', programId: PROGRAM_ID })).status).toBe(201)
+    const programRequirement = await adminRequest(`/api/v1/admin/universities/${UNIVERSITY_ID}/admission-requirements`, 'POST', { ...base, scope: 'PROGRAM', programId: PROGRAM_ID })
+    expect(programRequirement.status).toBe(201)
+    const programRequirementBody = await programRequirement.json() as { data: { id: string } }
     const response = await app.request('/api/v1/universities/bucharest-medical/admission-requirements')
-    const body = await response.json() as { data: { university: unknown[]; studyLevels: unknown[]; programs: Array<{ programId: string }> } }
-    expect([body.data.university.length, body.data.studyLevels.length, body.data.programs.length]).toEqual([1, 1, 1])
+    const body = await response.json() as { data: { university: Array<{ contentAr: string }>; studyLevels: unknown[]; programs: Array<{ programId: string }> } }
+    expect([body.data.university.length, body.data.studyLevels.length, body.data.programs.length]).toEqual([2, 1, 1])
+    expect(body.data.university.map(({ contentAr }) => contentAr)).toContain('متطلبات عامة\nبسطر ثانٍ')
     expect(body.data.programs[0]?.programId).toBe(PROGRAM_ID)
 
     expect((await adminRequest(`/api/v1/admin/universities/${UNIVERSITY_ID}/admission-requirements`, 'POST', { ...base, scope: 'PROGRAM', programId: OTHER_PROGRAM_ID })).status).toBe(400)
-    expect((await adminRequest(`/api/v1/admin/universities/${UNIVERSITY_ID}/admission-requirements`, 'POST', { scope: 'UNIVERSITY', contentAr: 'غير موثق', status: 'PUBLISHED' })).status).toBe(400)
+    expect((await adminRequest(`/api/v1/admin/universities/${UNIVERSITY_ID}/admission-requirements`, 'POST', { contentAr: 'مصدر غير صالح', officialSourceUrl: 'http://example.edu' })).status).toBe(400)
+    expect((await adminRequest(`/api/v1/admin/universities/${UNIVERSITY_ID}/admission-requirements`, 'POST', { contentAr: 'تاريخ مستقبلي', verifiedAt: '2027-01-01T00:00:00.000Z' })).status).toBe(400)
+    const draftWithoutMetadata = await adminRequest(`/api/v1/admin/universities/${UNIVERSITY_ID}/admission-requirements`, 'POST', { contentAr: 'مسودة بلا مصدر', status: 'DRAFT' })
+    const draftWithoutMetadataBody = await draftWithoutMetadata.json() as { data: { id: string } }
+    expect(draftWithoutMetadata.status).toBe(201)
+    const publishedDraft = await adminRequest(`/api/v1/admin/university-admission-requirements/${draftWithoutMetadataBody.data.id}`, 'PATCH', { status: 'PUBLISHED' })
+    expect(publishedDraft.status).toBe(200)
+    await expect(publishedDraft.json()).resolves.toMatchObject({ data: { officialSourceUrl: null, verifiedAt: null } })
+    const sourcedDraft = await adminRequest(`/api/v1/admin/universities/${UNIVERSITY_ID}/admission-requirements`, 'POST', { contentAr: 'مسودة بمصدر', status: 'DRAFT', officialSourceUrl: 'https://example.edu/draft', verifiedAt: '2026-11-01T00:00:00.000Z' })
+    const sourcedDraftBody = await sourcedDraft.json() as { data: { id: string } }
+    const preservedMetadata = await adminRequest(`/api/v1/admin/university-admission-requirements/${sourcedDraftBody.data.id}`, 'PATCH', { status: 'PUBLISHED' })
+    await expect(preservedMetadata.json()).resolves.toMatchObject({ data: { officialSourceUrl: 'https://example.edu/draft', verifiedAt: '2026-11-01T00:00:00.000Z' } })
+    const preservedScope = await adminRequest(`/api/v1/admin/university-admission-requirements/${programRequirementBody.data.id}`, 'PATCH', { contentAr: 'متطلبات برنامج محدثة' })
+    await expect(preservedScope.json()).resolves.toMatchObject({ data: { scope: 'PROGRAM', programId: PROGRAM_ID } })
   })
 
   it('requires explicit gallery attachment, publishes safely, orders deterministically, and detaches only the association', async () => {
