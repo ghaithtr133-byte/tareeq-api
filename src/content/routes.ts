@@ -241,6 +241,13 @@ const registerDocumentation = (
     success: true,
     data: { items: [], pagination: { page: 1, limit: 12, total: 0, totalPages: 0 } },
   }
+  const patchMediaDescription = {
+    countries: 'PATCH imageUrl and overviewImageUrl accept null to clear only their stored references; alternative text and external assets are unchanged.',
+    universities: 'PATCH imageUrl and logoUrl accept null to clear only their stored references; alternative text and external assets are unchanged.',
+    scholarships: 'PATCH imageUrl accepts null to clear only its stored reference; alternative text and external assets are unchanged.',
+    services: 'PATCH imageUrl accepts null to clear only its stored reference; alternative text and external assets are unchanged.',
+    articles: 'PATCH coverImageUrl accepts null to clear only its stored reference; cover alternative text and external assets are unchanged.',
+  }[resource]
   routes.openAPIRegistry.registerPath({
     method: 'get',
     path: `/${resource}`,
@@ -335,12 +342,12 @@ const registerDocumentation = (
     tags: [names.adminTag],
     summary: `Update ${names.article} ${names.singular}`,
     description: resource === 'articles'
-      ? 'ADMIN or SUPER_ADMIN only. Every omitted field, including status and SEO metadata, preserves its persisted value. Omitted scholarship association fields preserve links; scholarshipIds replaces them in order, [] clears them, and legacy scholarshipId alone maps to zero or one link. The Backend never invokes Gemini during PATCH. The Frontend normally submits explicitly chosen final seoTitleAr and seoDescriptionAr in the same qualifying PATCH; unrelated updates omit SEO fields. Only after an explicit fallback choice, seoMode: deterministic derives and replaces both values from the final merged titleAr and summaryAr without calling Gemini; it cannot be combined with explicit SEO fields. A slug may change only before first publication; any Article with a persisted first-publication timestamp rejects a different slug, even when currently DRAFT or ARCHIVED.'
+      ? `ADMIN or SUPER_ADMIN only. ${patchMediaDescription} Every omitted field, including status and SEO metadata, preserves its persisted value. Omitted scholarship association fields preserve links; scholarshipIds replaces them in order, [] clears them, and legacy scholarshipId alone maps to zero or one link. The Backend never invokes Gemini during PATCH. The Frontend normally submits explicitly chosen final seoTitleAr and seoDescriptionAr in the same qualifying PATCH; unrelated updates omit SEO fields. Only after an explicit fallback choice, seoMode: deterministic derives and replaces both values from the final merged titleAr and summaryAr without calling Gemini; it cannot be combined with explicit SEO fields. A slug may change only before first publication; any Article with a persisted first-publication timestamp rejects a different slug, even when currently DRAFT or ARCHIVED.`
       : resource === 'scholarships'
-        ? 'ADMIN or SUPER_ADMIN only. Every omitted field, including status and officialSourceUrl, preserves its persisted value. Supports explicit publication transitions; the first publication timestamp and any previously published slug are preserved. Moving a DRAFT or ARCHIVED record to PUBLISHED requires a non-empty Arabic summaryAr. officialSourceUrl is optional for published Scholarships and may be cleared with null; supplied non-null values must be valid HTTP(S) URLs. Existing PUBLISHED legacy records without a summary remain editable until a later publication transition.'
+        ? `ADMIN or SUPER_ADMIN only. ${patchMediaDescription} Every omitted field, including status and officialSourceUrl, preserves its persisted value. Supports explicit publication transitions; the first publication timestamp and any previously published slug are preserved. Moving a DRAFT or ARCHIVED record to PUBLISHED requires a non-empty Arabic summaryAr. officialSourceUrl is optional for published Scholarships and may be cleared with null; supplied non-null values must be valid HTTP(S) URLs. Existing PUBLISHED legacy records without a summary remain editable until a later publication transition.`
       : resource === 'universities'
-        ? 'ADMIN or SUPER_ADMIN only. Every omitted field, including status, preserves its persisted value. Supports explicit publication transitions; the first publication timestamp and any previously published slug are preserved. Moving a DRAFT or ARCHIVED record to PUBLISHED requires a non-empty Arabic summaryAr. Existing PUBLISHED legacy records without one remain editable until a later publication transition.'
-      : 'ADMIN or SUPER_ADMIN only. Every omitted field, including status, preserves its persisted value. Supports explicit publication transitions; the first publication timestamp and any previously published slug are preserved.',
+        ? `ADMIN or SUPER_ADMIN only. ${patchMediaDescription} Every omitted field, including status, preserves its persisted value. Supports explicit publication transitions; the first publication timestamp and any previously published slug are preserved. Moving a DRAFT or ARCHIVED record to PUBLISHED requires a non-empty Arabic summaryAr. Existing PUBLISHED legacy records without one remain editable until a later publication transition.`
+      : `ADMIN or SUPER_ADMIN only. ${patchMediaDescription} Every omitted field, including status, preserves its persisted value. Supports explicit publication transitions; the first publication timestamp and any previously published slug are preserved.`,
     security: [{ accessCookie: [] }],
     request: {
       params: uuidParamSchema,

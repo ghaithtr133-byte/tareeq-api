@@ -43,6 +43,7 @@ const webUrlSchema = z.url().max(2_048).refine(
 const optionalUrl = webUrlSchema.optional()
 const optionalNullableUrl = webUrlSchema.nullable().optional()
 const optionalNullableArabicText = z.string().trim().min(1).max(20_000).nullable().optional()
+const nullableImagePatchUrl = (description: string) => webUrlSchema.nullable().optional().openapi({ description })
 const safeArabicRichText = z.string().trim().max(20_000).refine(
   (value) => !/(?:<\s*\/?\s*(?:script|style|iframe|object|embed)|\bon\w+\s*=|javascript\s*:)/i.test(value),
   'Rich text contains unsupported or unsafe markup.',
@@ -249,14 +250,29 @@ export const contentCreateSchemas = {
 } as const
 
 export const contentPatchSchemas = {
-  countries: nonEmptyPatch(countryCreateSchema).openapi('CountryPatchRequest'),
-  universities: nonEmptyPatch(universityCreateSchema).openapi('UniversityPatchRequest'),
+  countries: nonEmptyPatch(countryCreateSchema, {
+    ...commonPatchOverrides,
+    imageUrl: nullableImagePatchUrl('Omit to preserve the stored primary image; send null to clear its reference without deleting the uploaded asset.'),
+    overviewImageUrl: nullableImagePatchUrl('Omit to preserve the stored overview image; send null to clear its reference without deleting the uploaded asset.'),
+  }).openapi('CountryPatchRequest'),
+  universities: nonEmptyPatch(universityCreateSchema, {
+    ...commonPatchOverrides,
+    imageUrl: nullableImagePatchUrl('Omit to preserve the stored primary image; send null to clear its reference without deleting the uploaded asset.'),
+    logoUrl: nullableImagePatchUrl('Omit to preserve the stored logo; send null to clear its reference without deleting the uploaded asset.'),
+  }).openapi('UniversityPatchRequest'),
   scholarships: nonEmptyPatch(scholarshipCreateSchema, {
     ...commonPatchOverrides,
     applicationStatus: applicationStatusSchema.optional(),
+    imageUrl: nullableImagePatchUrl('Omit to preserve the stored primary image; send null to clear its reference without deleting the uploaded asset.'),
   }).openapi('ScholarshipPatchRequest'),
-  services: nonEmptyPatch(serviceCreateSchema).openapi('ServicePatchRequest'),
-  articles: z.object(articleFields).partial().extend(commonPatchOverrides).strict()
+  services: nonEmptyPatch(serviceCreateSchema, {
+    ...commonPatchOverrides,
+    imageUrl: nullableImagePatchUrl('Omit to preserve the stored primary image; send null to clear its reference without deleting the uploaded asset.'),
+  }).openapi('ServicePatchRequest'),
+  articles: z.object(articleFields).partial().extend({
+    ...commonPatchOverrides,
+    coverImageUrl: nullableImagePatchUrl('Omit to preserve the stored cover image; send null to clear its reference without deleting the uploaded asset.'),
+  }).strict()
     .refine((value) => Object.keys(value).length > 0, { message: 'At least one field must be provided.' })
     .superRefine((value, context) => {
       articleAssociationRules(value, context)

@@ -519,6 +519,110 @@ describe('content management APIs', () => {
     }
   })
 
+  it('accepts explicit null only for documented content image and logo PATCH fields', () => {
+    const nullableUrlFields = {
+      countries: ['imageUrl', 'overviewImageUrl'],
+      universities: ['imageUrl', 'logoUrl'],
+      scholarships: ['imageUrl'],
+      services: ['imageUrl'],
+      articles: ['coverImageUrl'],
+    } as const
+
+    for (const [resource, fields] of Object.entries(nullableUrlFields) as Array<[keyof typeof nullableUrlFields, readonly string[]]>) {
+      for (const field of fields) {
+        expect(contentPatchSchemas[resource].safeParse({ [field]: null }).success).toBe(true)
+        expect(contentPatchSchemas[resource].safeParse({ [field]: 'https://example.invalid/replacement.webp' }).success).toBe(true)
+        expect(contentPatchSchemas[resource].safeParse({ [field]: '' }).success).toBe(false)
+        expect(contentPatchSchemas[resource].safeParse({ [field]: 'not-a-url' }).success).toBe(false)
+      }
+    }
+  })
+
+  it('clears only explicitly nullable image references and preserves alternative text, sibling media, and public responses', async () => {
+    const country = await contentService.create('countries', {
+      ...countryInput('nullable-media-country'),
+      imageUrl: 'https://example.invalid/country-primary.webp', imageAltAr: 'بديل البلد',
+      overviewImageUrl: 'https://example.invalid/country-overview.webp', overviewImageAltAr: 'بديل المقدمة', status: 'PUBLISHED',
+    }, ADMIN_ID)
+    const university = await contentService.create('universities', {
+      nameAr: 'جامعة صور قابلة للمسح', officialName: 'Nullable Media University', slug: 'nullable-media-university', countryId: country.id,
+      cityAr: 'مدينة', overviewAr: 'نظرة عامة', summaryAr: 'ملخص', imageUrl: 'https://example.invalid/university-primary.webp', imageAltAr: 'بديل الجامعة',
+      logoUrl: 'https://example.invalid/university-logo.webp', logoAltAr: 'بديل الشعار', status: 'PUBLISHED',
+    }, ADMIN_ID)
+    const scholarship = await contentService.create('scholarships', {
+      titleAr: 'منحة صور قابلة للمسح', slug: 'nullable-media-scholarship', studyLevel: 'BACHELORS', fundingType: 'FULL', summaryAr: 'ملخص',
+      requirementsAr: 'متطلبات', descriptionAr: 'وصف', imageUrl: 'https://example.invalid/scholarship-primary.webp', imageAltAr: 'بديل المنحة', status: 'PUBLISHED',
+    }, ADMIN_ID)
+    const service = await contentService.create('services', {
+      titleAr: 'خدمة صور قابلة للمسح', slug: 'nullable-media-service', summaryAr: 'ملخص', descriptionAr: 'وصف',
+      imageUrl: 'https://example.invalid/service-primary.webp', imageAltAr: 'بديل الخدمة', status: 'PUBLISHED',
+    }, ADMIN_ID)
+    const article = await contentService.create('articles', {
+      titleAr: 'مقال صور قابلة للمسح', slug: 'nullable-media-article', summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص المقال' }],
+      coverImageUrl: 'https://example.invalid/article-cover.webp', coverImageAltAr: 'بديل الغلاف', status: 'PUBLISHED',
+    }, ADMIN_ID)
+
+    const targets = [
+      ['countries', country, 'imageUrl', 'imageAltAr', 'overviewImageUrl'],
+      ['countries', country, 'overviewImageUrl', 'overviewImageAltAr', 'imageUrl'],
+      ['universities', university, 'imageUrl', 'imageAltAr', 'logoUrl'],
+      ['universities', university, 'logoUrl', 'logoAltAr', 'imageUrl'],
+      ['scholarships', scholarship, 'imageUrl', 'imageAltAr', undefined],
+      ['services', service, 'imageUrl', 'imageAltAr', undefined],
+      ['articles', article, 'coverImageUrl', 'coverImageAltAr', undefined],
+    ] as const
+
+    for (const [resource, record, field, altField, siblingField] of targets) {
+      const before = await adminRequest(`/api/v1/admin/${resource}/${record.id}`)
+      expect(before.status).toBe(200)
+      const beforeBody = await before.json() as { data: Record<string, unknown> }
+      const cleared = await adminRequest(`/api/v1/admin/${resource}/${record.id}`, 'PATCH', { [field]: null })
+      expect(cleared.status).toBe(200)
+      const clearedBody = await cleared.json() as { data: Record<string, unknown> }
+      expect(clearedBody.data[field]).toBeNull()
+      expect(clearedBody.data[altField]).toBe(beforeBody.data[altField])
+      if (siblingField) expect(clearedBody.data[siblingField]).toBe(beforeBody.data[siblingField])
+
+      const publicResponse = await app.request(`/api/v1/${resource}/${record.slug}`)
+      expect(publicResponse.status).toBe(200)
+      await expect(publicResponse.json()).resolves.toMatchObject({ data: { [field]: null, [altField]: beforeBody.data[altField] } })
+
+      const replacement = `https://example.invalid/${resource}-${field}-replacement.webp`
+      const replaced = await adminRequest(`/api/v1/admin/${resource}/${record.id}`, 'PATCH', { [field]: replacement })
+      expect(replaced.status).toBe(200)
+      await expect(replaced.json()).resolves.toMatchObject({ data: { [field]: replacement, [altField]: beforeBody.data[altField] } })
+      const omitted = await adminRequest(`/api/v1/admin/${resource}/${record.id}`, 'PATCH', { featured: true })
+      expect(omitted.status).toBe(200)
+      await expect(omitted.json()).resolves.toMatchObject({ data: { [field]: replacement, [altField]: beforeBody.data[altField] } })
+    }
+  })
+
+  it('uses final merged primary media values for draft clearing and publication transitions', async () => {
+    const parent = await contentService.create('countries', { ...countryInput('nullable-media-publication-parent'), status: 'PUBLISHED' }, ADMIN_ID)
+    const inputFor = (resource: 'countries' | 'universities' | 'scholarships' | 'services' | 'articles', slug: string, media: Record<string, string>) => {
+      const fields = resource === 'articles'
+        ? Object.fromEntries(Object.entries(media).map(([key, value]) => [key === 'imageUrl' ? 'coverImageUrl' : 'coverImageAltAr', value]))
+        : media
+      switch (resource) {
+        case 'countries': return { nameAr: `بلد ${slug}`, slug, introductionAr: 'مقدمة', detailsAr: 'تفاصيل', status: 'DRAFT' as const, ...fields }
+        case 'universities': return { nameAr: `جامعة ${slug}`, officialName: `University ${slug}`, slug, countryId: parent.id, cityAr: 'مدينة', overviewAr: 'نظرة عامة', summaryAr: 'ملخص', status: 'DRAFT' as const, ...fields }
+        case 'scholarships': return { titleAr: `منحة ${slug}`, slug, studyLevel: 'BACHELORS', fundingType: 'FULL', summaryAr: 'ملخص', requirementsAr: 'متطلبات', descriptionAr: 'وصف', status: 'DRAFT' as const, ...fields }
+        case 'services': return { titleAr: `خدمة ${slug}`, slug, summaryAr: 'ملخص', descriptionAr: 'وصف', status: 'DRAFT' as const, ...fields }
+        case 'articles': return { titleAr: `مقال ${slug}`, slug, summaryAr: 'ملخص', bodyAr: [{ type: 'paragraph', text: 'نص' }], status: 'DRAFT' as const, ...fields }
+      }
+    }
+    for (const resource of ['countries', 'universities', 'scholarships', 'services', 'articles'] as const) {
+      const primary = resource === 'articles' ? 'coverImageUrl' : 'imageUrl'
+      const alternative = resource === 'articles' ? 'coverImageAltAr' : 'imageAltAr'
+      const withAlt = await contentService.create(resource, inputFor(resource, `nullable-media-alt-${resource}`, { imageUrl: 'https://example.invalid/primary.webp', imageAltAr: 'بديل عربي' }), ADMIN_ID)
+      await expect(contentService.update(resource, withAlt.id, { [primary]: null, status: 'PUBLISHED' }, ADMIN_ID)).resolves.toMatchObject({ status: 'PUBLISHED', [primary]: null, [alternative]: 'بديل عربي' })
+
+      const withoutAlt = await contentService.create(resource, inputFor(resource, `nullable-media-missing-${resource}`, { imageUrl: 'https://example.invalid/primary.webp' }), ADMIN_ID)
+      await expect(contentService.update(resource, withoutAlt.id, { [primary]: null }, ADMIN_ID)).resolves.toMatchObject({ status: 'DRAFT', [primary]: null })
+      await expect(contentService.update(resource, withoutAlt.id, { status: 'PUBLISHED' }, ADMIN_ID)).rejects.toMatchObject({ code: 'PUBLICATION_REQUIREMENTS_NOT_MET' })
+    }
+  })
+
   it('preserves PUBLISHED state and first publication time for image-only PATCHes on every top-level content resource', async () => {
     const country = await contentService.create('countries', {
       ...countryInput('status-preservation-country'), status: 'PUBLISHED',

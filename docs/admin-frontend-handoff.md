@@ -49,6 +49,30 @@ Concurrent Article saves are serialized per Article. If an older editor snapshot
 
 English translation fields are optional unless explicitly noted. Omit an optional translation to preserve it on PATCH; send `null` only where the OpenAPI schema permits clearing it.
 
+### Clearing image and logo references (TA-120)
+
+All values below are Admin PATCH fields. Omit a field to preserve it, send `null` to clear only its stored reference, or replace it with a valid URL. Top-level content accepts HTTP(S); About Us and Marketing retain HTTPS-only validation. Clearing a URL never deletes a Cloudinary asset and never clears alternative text; send alternative-text changes explicitly under their existing field contracts. Empty strings and invalid URLs remain validation errors.
+
+| Endpoint | Explicitly nullable URL fields |
+| --- | --- |
+| `PATCH /admin/countries/{id}` | `imageUrl`, `overviewImageUrl` |
+| `PATCH /admin/universities/{id}` | `imageUrl`, `logoUrl` |
+| `PATCH /admin/scholarships/{id}` | `imageUrl` |
+| `PATCH /admin/services/{id}` | `imageUrl` |
+| `PATCH /admin/articles/{id}` | `coverImageUrl` |
+| `PATCH /admin/about` | `heroImageUrl`, `introImageUrl` |
+| `PATCH /admin/marketing/pages/{pageKey}/images` | `heroImageUrl`, `ctaImageUrl` |
+
+```ts
+await adminApi.patch(`/admin/universities/${id}`, { logoUrl: null }) // clear only the logo URL
+await adminApi.patch(`/admin/countries/${id}`, { overviewImageUrl: 'https://res.cloudinary.com/example/image/upload/overview.webp' })
+await adminApi.patch(`/admin/articles/${id}`, { titleAr: 'عنوان محدث' }) // preserves coverImageUrl
+```
+
+For the TA-116 Country publication transition only, the final merged record must retain at least one of `imageUrl` or `imageAltAr`. Clearing `imageUrl` while publishing is valid when `imageAltAr` already exists; clearing both final values while entering `PUBLISHED` returns `400 PUBLICATION_REQUIREMENTS_NOT_MET`. Ordinary updates to an already published Country do not reapply that transition-only gate.
+
+About Us URL removal is independent: send `{ heroImageUrl: null }` or `{ introImageUrl: null }` to clear only that URL and preserve stored alternative text. Omitted fields remain unchanged; a later unrelated PATCH or URL replacement keeps the preserved text. A newly supplied non-empty About Us alternative-text field still requires its corresponding image URL. Marketing image fields are independently nullable.
+
 | Resource | Core required identity/editorial fields | Publication gate |
 | --- | --- | --- |
 | Country | `nameAr`, `slug`, `introductionAr`, `detailsAr` | `imageUrl` and `imageAltAr` are optional in DRAFT. Entering `PUBLISHED` requires at least one in the final merged record; when both are absent, the API returns `PUBLICATION_REQUIREMENTS_NOT_MET`. Each supplied field retains its own format validation. |

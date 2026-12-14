@@ -47,13 +47,16 @@ export class AboutUsService {
       ...input,
       status: input.status ?? current?.status ?? 'DRAFT',
     } as Pick<AboutUsRecord, typeof aboutUsFields[number]> & { status: AboutUsRecord['status'] }
-    this.validate(next)
+    this.validate(next, input)
     const record = await this.repository.update(actorAdminId, input)
     if (!record) throw new ApiError(403, 'FORBIDDEN', 'Insufficient permissions.')
     return record
   }
 
-  private validate(next: Pick<AboutUsRecord, typeof aboutUsFields[number]> & { status: AboutUsRecord['status'] }) {
+  private validate(
+    next: Pick<AboutUsRecord, typeof aboutUsFields[number]> & { status: AboutUsRecord['status'] },
+    input: AboutUsUpdate,
+  ) {
     const fields: Record<string, string[]> = {}
     if (next.status === 'PUBLISHED') {
       for (const field of ['heroTitleAr', 'heroSubtitleAr', 'introTitleAr', 'introBodyAr'] as const) {
@@ -66,7 +69,7 @@ export class AboutUsService {
     ] as const) {
       if (!next[imageField]) {
         for (const field of altFields) {
-          if (next[field]) fields[field] = ['Provide its corresponding image URL or clear this alternative text.']
+          if (input[field] !== undefined && next[field]) fields[field] = ['Provide its corresponding image URL or clear this alternative text.']
         }
       }
     }

@@ -19,9 +19,10 @@ describe('marketing page images', () => {
   const admin = (method: string, body?: unknown) => app.request('/api/v1/admin/marketing/pages/HOME/images', { method, headers: { Origin: origin, Cookie: `${ACCESS_COOKIE_NAME}=${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) })
   it('preserves public static-image fallback until an Admin configures optional fields', async () => {
     await expect((await app.request('/api/v1/marketing/pages/HOME/images')).json()).resolves.toMatchObject({ data: { pageKey: 'HOME', heroImageUrl: null, ctaImageUrl: null, updatedAt: null } })
-    expect((await admin('PATCH', { heroImageUrl: 'https://example.invalid/hero.webp', heroImageAltAr: 'صورة الغلاف' })).status).toBe(200)
-    await expect((await app.request('/api/v1/marketing/pages/HOME/images')).json()).resolves.toMatchObject({ data: { heroImageUrl: 'https://example.invalid/hero.webp', heroImageAltAr: 'صورة الغلاف' } })
-    expect((await admin('PATCH', { heroImageUrl: null, heroImageAltAr: null })).status).toBe(200)
+    expect((await admin('PATCH', { heroImageUrl: 'https://example.invalid/hero.webp', heroImageAltAr: 'صورة الغلاف', ctaImageUrl: 'https://example.invalid/cta.webp', ctaImageAltAr: 'صورة الدعوة' })).status).toBe(200)
+    await expect((await app.request('/api/v1/marketing/pages/HOME/images')).json()).resolves.toMatchObject({ data: { heroImageUrl: 'https://example.invalid/hero.webp', heroImageAltAr: 'صورة الغلاف', ctaImageUrl: 'https://example.invalid/cta.webp', ctaImageAltAr: 'صورة الدعوة' } })
+    await expect((await admin('PATCH', { heroImageUrl: null })).json()).resolves.toMatchObject({ data: { heroImageUrl: null, heroImageAltAr: 'صورة الغلاف', ctaImageUrl: 'https://example.invalid/cta.webp' } })
+    await expect((await admin('PATCH', { ctaImageUrl: null })).json()).resolves.toMatchObject({ data: { heroImageUrl: null, ctaImageUrl: null, ctaImageAltAr: 'صورة الدعوة' } })
   })
   it('requires Admin authentication, trusted origin, recognized page key, and HTTPS URLs', async () => {
     expect((await app.request('/api/v1/admin/marketing/pages/HOME/images')).status).toBe(401)

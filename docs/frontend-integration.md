@@ -24,6 +24,12 @@ About Us and Marketing are intentionally excluded: they are singleton/editorial 
 
 For Countries, Universities, Scholarships, and Services, `imageUrl` and `imageAltAr` are individually optional in CREATE/PATCH so drafts remain valid. When entering `PUBLISHED`, at least one must exist in the final merged record. For Articles, the equivalent fields are `coverImageUrl` and `coverImageAltAr`. Image only, Arabic alternative text only, or both are valid; neither returns HTTP 400 `PUBLICATION_REQUIREMENTS_NOT_MET`, with both missing field paths in `error.details.fields`. Omitting a field during PATCH preserves its stored value.
 
+### Clearing image and logo references (TA-120)
+
+Use `null` only to clear a stored URL reference; omission preserves it and a valid URL replaces it. Top-level content accepts HTTP(S), while About Us and Marketing retain HTTPS-only URL validation. This never deletes the Cloudinary asset or clears any alternative text. Supported PATCH URL fields are: Country `imageUrl` and `overviewImageUrl`; University `imageUrl` and `logoUrl`; Scholarship and Service `imageUrl`; Article `coverImageUrl`; About Us `heroImageUrl` and `introImageUrl`; Marketing page images `heroImageUrl` and `ctaImageUrl`. Empty strings and invalid URLs return `400 VALIDATION_ERROR`. On a Country transition to `PUBLISHED`, clearing `imageUrl` is valid if the final merged `imageAltAr` remains present; both absent returns `400 PUBLICATION_REQUIREMENTS_NOT_MET`. This transition-only Country gate does not run for ordinary edits of an already published Country.
+
+About Us URL removal is independent: `{ heroImageUrl: null }` or `{ introImageUrl: null }` clears only that URL and preserves stored alternative text. Omitted fields remain unchanged, and a later unrelated PATCH or URL replacement keeps that text. A newly supplied non-empty About Us alternative-text field still requires its corresponding image URL. Marketing image fields remain independently nullable.
+
 ## Quick Start — Connect Your Frontend
 
 Production uses these shared-site HTTPS domains:

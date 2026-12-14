@@ -101,6 +101,38 @@ describe('About Us singleton API', () => {
     expect(optional.status).toBe(200)
   })
 
+  it('clears About Us image references without implicitly clearing alternative text', async () => {
+    const seeded = await adminRequest('/api/v1/admin/about', 'PATCH', {
+      heroImageUrl: 'https://example.invalid/hero.webp', heroImageAltAr: 'بديل البطل',
+      introImageUrl: 'https://example.invalid/intro.webp', introImageAltAr: 'بديل المقدمة',
+    })
+    expect(seeded.status).toBe(200)
+    const heroCleared = await adminRequest('/api/v1/admin/about', 'PATCH', { heroImageUrl: null })
+    expect(heroCleared.status).toBe(200)
+    await expect(heroCleared.json()).resolves.toMatchObject({ data: {
+      heroImageUrl: null, heroImageAltAr: 'بديل البطل',
+      introImageUrl: 'https://example.invalid/intro.webp', introImageAltAr: 'بديل المقدمة',
+    } })
+
+    const introCleared = await adminRequest('/api/v1/admin/about', 'PATCH', { introImageUrl: null })
+    expect(introCleared.status).toBe(200)
+    await expect(introCleared.json()).resolves.toMatchObject({ data: { introImageUrl: null, introImageAltAr: 'بديل المقدمة' } })
+
+    const unrelated = await adminRequest('/api/v1/admin/about', 'PATCH', { heroTitleEn: 'About Tareeq' })
+    expect(unrelated.status).toBe(200)
+    await expect(unrelated.json()).resolves.toMatchObject({ data: {
+      heroImageUrl: null, heroImageAltAr: 'بديل البطل',
+      introImageUrl: null, introImageAltAr: 'بديل المقدمة',
+    } })
+
+    const replacement = await adminRequest('/api/v1/admin/about', 'PATCH', { heroImageUrl: 'https://example.invalid/hero-replacement.webp' })
+    expect(replacement.status).toBe(200)
+    await expect(replacement.json()).resolves.toMatchObject({ data: {
+      heroImageUrl: 'https://example.invalid/hero-replacement.webp', heroImageAltAr: 'بديل البطل',
+      introImageUrl: null, introImageAltAr: 'بديل المقدمة',
+    } })
+  })
+
   it('retains the first publication timestamp through update and unpublishing, and rolls back on audit failure', async () => {
     await adminRequest('/api/v1/admin/about', 'PATCH', { ...requiredArabic, status: 'PUBLISHED' })
     const published = await repository.find()
